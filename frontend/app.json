@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "ShieldVn",
+    "slug": "shieldvn",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "backgroundColor": "#0B1220"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "ShieldVn requires access to your photo library to select screenshots or QR codes for fraud analysis.",
+        "NSCameraUsageDescription": "ShieldVn requires camera access to scan QR codes or capture suspicious documents."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0B1220"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "The app accesses your photos to analyze suspicious screenshots and QR codes."
+        }
+      ]
+    ]
+  }
+}

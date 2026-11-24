@@ -1,0 +1,5 @@
+{
+  "name": "fusion-starter-web-backup",
+  "private": true,
+  "description": "Backup of original web package.json before React Native Expo migration"
+}
