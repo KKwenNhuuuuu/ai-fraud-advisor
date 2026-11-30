@@ -1,20 +1,41 @@
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+backend/.env
+
+# Python virtual environments
+.venv/
+venv/
+.momo50m/
+backend/venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Pytest
+.pytest_cache/
+
 # Node dependencies
 node_modules/
+
+# Expo / React Native
 .expo/
 dist/
 web-build/
+.eas/
+*.apk
+*.ipa/
 
-# Python
-backend/__pycache__/
-backend/*.pyc
-backend/venv/
-backend/.env
+# IDE
+.vscode/
+.idea/
 
-# Windows system files
+# OS
 Thumbs.db
 Desktop.ini
-
-# Expo / Native builds
-*.apk
-*.ipa
-.eas/
+# Local test notes
+/note.txt
