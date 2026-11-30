@@ -6,34 +6,57 @@ import {
   Platform,
   StatusBar as RNStatusBar,
 } from "react-native";
-import { StatusBar } from "expo-status-bar";
 
 import { Scanner } from "./components/Scanner";
 import { Result } from "./components/Result";
 import { ProcessingModal } from "./components/ProcessingModal";
 import { ReportModal } from "./components/ReportModal";
+import { HistoryModal } from "./components/HistoryModal";
 
 import {
   CLIPBOARD_TEXT,
+  BackendRiskLevel,
   InputKind,
   RiskResult,
   Sample,
 } from "./types/fraud";
-import { analyzeContent } from "./services/api";
+import { analyzeContent, submitUserReport } from "./services/api";
+import { ScanHistoryItem, saveScanHistory } from "./services/storage";
 
 export default function App() {
   const [text, setText] = useState<string>("");
+  const [lastAnalyzedContent, setLastAnalyzedContent] = useState<string>("");
+  const [lastAnalyzedKind, setLastAnalyzedKind] = useState<InputKind>("text");
   const [pendingResult, setPendingResult] = useState<RiskResult | null>(null);
   const [activeResult, setActiveResult] = useState<RiskResult | null>(null);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [isReporting, setIsReporting] = useState<boolean>(false);
+  const [isHistoryVisible, setIsHistoryVisible] = useState<boolean>(false);
 
   // Trigger fraud analysis with backend API connection + heuristic fallback
   const startAnalysis = async (content: string, kind: InputKind) => {
     setIsProcessing(true);
+    setLastAnalyzedContent(content);
+    setLastAnalyzedKind(kind);
     try {
       const riskData = await analyzeContent(kind, content);
       setPendingResult(riskData);
+
+      // Save scan to local device history (max 10 items)
+      try {
+        await saveScanHistory({
+          input_type: kind,
+          preview: content.length > 90 ? `${content.substring(0, 87)}...` : content,
+          risk_level: riskData.level.toUpperCase() as BackendRiskLevel,
+          identity_theft_risk: Boolean(riskData.identityTheftRisk),
+          result: riskData,
+        });
+      } catch {
+        Alert.alert(
+          "Không lưu được lịch sử",
+          "Phân tích vẫn hoàn tất nhưng lịch sử quét chưa được lưu trên thiết bị."
+        );
+      }
     } catch (error) {
       console.error("[VI3W] Analysis failure:", error);
       Alert.alert(
@@ -90,17 +113,45 @@ export default function App() {
     setActiveResult(null);
   };
 
-  const handleSaveReport = () => {
+  // Submit user report to backend SQLite database
+  const handleSaveReport = async () => {
     setIsReporting(false);
-    Alert.alert(
-      "Report Submitted",
-      "Thank you for helping protect the community! (Prototype demo - no private data transmitted)."
-    );
+    try {
+      const reportPayload = {
+        content: lastAnalyzedContent || text || "Nghi vấn lừa đảo từ người dùng",
+        input_type: lastAnalyzedKind,
+        title: activeResult?.eyebrow || "Báo cáo nghi vấn từ người dùng",
+        risk_level: activeResult?.level?.toUpperCase() || "UNKNOWN",
+        identity_theft_risk: Boolean(activeResult?.identityTheftRisk),
+        reporter_note: activeResult?.summary || "",
+        metadata: {
+          flags: activeResult?.flags || [],
+        },
+      };
+
+      await submitUserReport(reportPayload);
+      Alert.alert(
+        "Báo cáo thành công",
+        "Cảm ơn bạn! Thông tin ẩn danh đã được ghi nhận vào CSDL cộng đồng để hỗ trợ huấn luyện AI bảo vệ mọi người."
+      );
+    } catch (error) {
+      console.error("[VI3W] Report submission failed:", error);
+      Alert.alert(
+        "Không gửi được báo cáo",
+        "Không thể lưu báo cáo vào máy chủ. Vui lòng kiểm tra kết nối và thử lại."
+      );
+    }
+  };
+
+  const handleSelectHistoryScan = (item: ScanHistoryItem) => {
+    setLastAnalyzedContent(item.preview);
+    setLastAnalyzedKind(item.input_type);
+    setActiveResult(item.result);
   };
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar style="light" backgroundColor="#0F172A" />
+      <RNStatusBar barStyle="light-content" />
 
       {activeResult ? (
         <Result
@@ -117,6 +168,7 @@ export default function App() {
           onQr={handleQrScan}
           onImage={handleImageUploaded}
           onSample={handleSampleSelect}
+          onOpenHistory={() => setIsHistoryVisible(true)}
         />
       )}
 
@@ -131,6 +183,13 @@ export default function App() {
         visible={isReporting}
         onCancel={() => setIsReporting(false)}
         onSave={handleSaveReport}
+      />
+
+      {/* Local Scan History Modal */}
+      <HistoryModal
+        visible={isHistoryVisible}
+        onClose={() => setIsHistoryVisible(false)}
+        onSelectScan={handleSelectHistoryScan}
       />
     </SafeAreaView>
   );

@@ -85,7 +85,7 @@ const styles = StyleSheet.create({
     marginVertical: 4,
   },
   glowBorder: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     borderRadius: 18,
     borderWidth: 2,
     borderColor: "#EF4444",

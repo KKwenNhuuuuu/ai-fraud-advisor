@@ -20,10 +20,10 @@ import {
 export const BACKEND_CONFIG = {
   // Gán đường dẫn HTTPS sau khi deploy lên Render / Vercel vào đây (ví dụ: "https://antifraud-api.onrender.com")
   // Nếu để trống (""), app sẽ tự động kết nối qua địa chỉ IP LAN máy tính bên dưới.
-  REMOTE_URL: "",
+  REMOTE_URL: "https://ai-fraud-advisor.onrender.com/",
 
   // Địa chỉ IP LAN máy tính khi chạy backend cục bộ
-  LAN_IP: "192.168.1.11",
+  LAN_IP: "[IP_ADDRESS]",
   PORT: 8000,
 
   /**
@@ -161,11 +161,83 @@ export async function analyzeContent(
     return classify(content, inputType);
   } catch (error) {
     console.warn(
-      `[VI3W API] ❌ Backend UNREACHABLE at ${endpoint}. Root cause: ${
-        error instanceof Error ? error.message : String(error)
+      `[VI3W API] ❌ Backend UNREACHABLE at ${endpoint}. Root cause: ${error instanceof Error ? error.message : String(error)
       }. Using on-device fallback.`
     );
     return classify(content, inputType);
+  }
+}
+
+export interface UserReportPayload {
+  content: string;
+  input_type?: "text" | "image" | "url" | "qr";
+  title?: string;
+  risk_level?: string;
+  identity_theft_risk?: boolean;
+  reporter_note?: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface UserReportResponse {
+  success: boolean;
+  message: string;
+  report_id: number;
+}
+
+/**
+ * Submits an end-user fraud report to backend SQLite database (anonymized on backend).
+ */
+export async function submitUserReport(
+  payload: UserReportPayload
+): Promise<UserReportResponse> {
+  const endpoint = `${BACKEND_CONFIG.API_BASE_URL}/api/report`;
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Report request failed with status ${response.status}.`);
+    }
+
+    const result: UserReportResponse = await response.json();
+    if (!result.success || !result.report_id) {
+      throw new Error(result.message || "The report was not saved.");
+    }
+    return result;
+  } catch (error) {
+    console.error("[VI3W API] Submit report failed:", error);
+    throw error;
+  }
+}
+
+/**
+ * Retrieves community knowledge base items from backend.
+ */
+export async function getCommunityKnowledge(
+  limit: number = 20,
+  offset: number = 0,
+  source?: string,
+  riskLevel?: string
+) {
+  let url = `${BACKEND_CONFIG.API_BASE_URL}/api/knowledge?limit=${limit}&offset=${offset}`;
+  if (source) url += `&source=${encodeURIComponent(source)}`;
+  if (riskLevel) url += `&risk_level=${encodeURIComponent(riskLevel)}`;
+
+  try {
+    const res = await fetch(url);
+    if (!res.ok) {
+      throw new Error(`Knowledge request failed with status ${res.status}.`);
+    }
+    return await res.json();
+  } catch (error) {
+    console.error("[VI3W API] Fetch knowledge failed:", error);
+    throw error;
   }
 }
 

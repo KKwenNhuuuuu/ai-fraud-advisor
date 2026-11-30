@@ -19,6 +19,11 @@ __pycache__/
 # Pytest
 .pytest_cache/
 
+# Local SQLite data
+backend/antifraud_community.db
+backend/antifraud_community.db-shm
+backend/antifraud_community.db-wal
+
 # Node dependencies
 node_modules/
 
