@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "ShieldVn",
-    "slug": "shieldvn",
+    "name": "VI3W - AI Fraud Advisor",
+    "slug": "vi3w-ai-fraud-advisor",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
@@ -11,8 +11,8 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSPhotoLibraryUsageDescription": "ShieldVn requires access to your photo library to select screenshots or QR codes for fraud analysis.",
-        "NSCameraUsageDescription": "ShieldVn requires camera access to scan QR codes or capture suspicious documents."
+        "NSPhotoLibraryUsageDescription": "VI3W requires access to your photo library to select screenshots or QR codes for fraud analysis.",
+        "NSCameraUsageDescription": "VI3W requires camera access to scan QR codes or capture suspicious documents."
       }
     },
     "android": {
@@ -29,7 +29,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "The app accesses your photos to analyze suspicious screenshots and QR codes."
+          "photosPermission": "VI3W accesses your photos to analyze suspicious screenshots and QR codes."
         }
       ]
     ]

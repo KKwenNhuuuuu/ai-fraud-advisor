@@ -35,7 +35,7 @@ export default function App() {
       const riskData = await analyzeContent(kind, content);
       setPendingResult(riskData);
     } catch (error) {
-      console.error("[ShieldVn] Analysis failure:", error);
+      console.error("[VI3W] Analysis failure:", error);
       Alert.alert(
         "Analysis Warning",
         "Could not contact server. Falling back to on-device security checks."
@@ -81,10 +81,9 @@ export default function App() {
     startAnalysis(base64OrUri, "image");
   };
 
-  // Handle sample chips
+  // Handle sample chips: Fill the input box, wait for user to press "ANALYZE RISK NOW"
   const handleSampleSelect = (sample: Sample) => {
     setText(sample.text);
-    startAnalysis(sample.text, sample.kind);
   };
 
   const handleBackToScanner = () => {

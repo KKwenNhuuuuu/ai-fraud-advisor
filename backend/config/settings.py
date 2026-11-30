@@ -20,7 +20,7 @@ load_dotenv(PROJECT_ROOT / ".env")
 # APPLICATION SETTINGS
 # ============================================================
 
-APP_NAME = "MOMO50M Anti-Fraud Advisor"
+APP_NAME = "VI3W - AI Fraud Advisor"
 APP_VERSION = "1.0.0"
 
 HOST = os.getenv("HOST", "0.0.0.0")

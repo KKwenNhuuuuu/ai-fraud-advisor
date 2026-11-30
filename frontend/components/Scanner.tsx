@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
@@ -40,6 +40,14 @@ export const Scanner: React.FC<ScannerProps> = ({
   onImage,
   onSample,
 }) => {
+  const [selectedSample, setSelectedSample] = useState<Sample | null>(null);
+
+  const handleSelectSample = (sample: Sample) => {
+    setSelectedSample(sample);
+    onChange(sample.text);
+    onSample(sample);
+  };
+
   // Handles reading text from device clipboard using expo-clipboard
   const handlePasteClipboard = async () => {
     try {
@@ -68,7 +76,7 @@ export const Scanner: React.FC<ScannerProps> = ({
       if (status !== "granted") {
         Alert.alert(
           "Permission Required",
-          "ShieldVn needs permission to access your photo library to inspect screenshots."
+          "VI3W needs permission to access your photo library to inspect screenshots."
         );
         return;
       }
@@ -144,8 +152,8 @@ export const Scanner: React.FC<ScannerProps> = ({
             <ShieldCheckIcon size={24} color="#34D399" />
           </View>
           <View style={styles.brandTextWrapper}>
-            <Text style={styles.brandTitle}>ShieldVn</Text>
-            <Text style={styles.brandSubtitle}>YOUR AI FRAUD ADVISOR</Text>
+            <Text style={styles.brandTitle}>VI3W</Text>
+            <Text style={styles.brandSubtitle}>AI FRAUD ADVISOR</Text>
           </View>
         </View>
 
@@ -189,11 +197,44 @@ export const Scanner: React.FC<ScannerProps> = ({
           WHAT WOULD YOU LIKE TO CHECK?
         </Text>
 
+        {/* Selected Sample Scenario & Tactics Info Box */}
+        {selectedSample && (
+          <View style={styles.sampleDetailsBanner}>
+            <View style={styles.sampleDetailsHeader}>
+              <View style={styles.sampleCategoryBadge}>
+                <Text style={styles.sampleCategoryBadgeText}>
+                  {selectedSample.category || "KỊCH BẢN MẪU"}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setSelectedSample(null)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Text style={styles.sampleCloseBtn}>✕ Đóng</Text>
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.sampleTacticsTitle}>Thủ đoạn & Kịch bản lừa đảo:</Text>
+            <Text style={styles.sampleTacticsBody}>
+              {selectedSample.tactics || selectedSample.label}
+            </Text>
+
+            <View style={styles.sampleActionHint}>
+              <Text style={styles.sampleActionHintText}>
+                👉 Nội dung mẫu đã được nạp bên dưới. Nhấn "ANALYZE RISK NOW" để AI quét rủi ro.
+              </Text>
+            </View>
+          </View>
+        )}
+
         <View style={styles.textInputContainer}>
           <TextInput
             style={styles.textInput}
             value={value}
-            onChangeText={onChange}
+            onChangeText={(txt) => {
+              onChange(txt);
+              if (!txt.trim()) setSelectedSample(null);
+            }}
             placeholder="Paste SMS, chat logs, phone numbers, or suspicious links here..."
             placeholderTextColor="#64748B"
             multiline
@@ -203,7 +244,10 @@ export const Scanner: React.FC<ScannerProps> = ({
           <View style={styles.inputBottomBar}>
             {value.length > 0 ? (
               <TouchableOpacity
-                onPress={() => onChange("")}
+                onPress={() => {
+                  onChange("");
+                  setSelectedSample(null);
+                }}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
                 <Text style={styles.clearBtnText}>Clear</Text>
@@ -264,16 +308,29 @@ export const Scanner: React.FC<ScannerProps> = ({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.sampleScrollContainer}
       >
-        {SAMPLES.map((s) => (
-          <TouchableOpacity
-            key={s.label}
-            style={styles.sampleChip}
-            activeOpacity={0.75}
-            onPress={() => onSample(s)}
-          >
-            <Text style={styles.sampleChipText}>{s.label}</Text>
-          </TouchableOpacity>
-        ))}
+        {SAMPLES.map((s) => {
+          const isSelected = selectedSample?.label === s.label;
+          return (
+            <TouchableOpacity
+              key={s.label}
+              style={[
+                styles.sampleChip,
+                isSelected && styles.sampleChipActive,
+              ]}
+              activeOpacity={0.75}
+              onPress={() => handleSelectSample(s)}
+            >
+              <Text
+                style={[
+                  styles.sampleChipText,
+                  isSelected && styles.sampleChipTextActive,
+                ]}
+              >
+                {s.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </ScrollView>
 
       {/* Trust Footer */}
@@ -536,9 +593,73 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
+  sampleChipActive: {
+    backgroundColor: "#1E3A4B",
+    borderColor: "#22D3EE",
+  },
   sampleChipText: {
     color: "#F8FAFC",
     fontSize: 11,
+    fontWeight: "600",
+  },
+  sampleChipTextActive: {
+    color: "#22D3EE",
+    fontWeight: "700",
+  },
+  sampleDetailsBanner: {
+    backgroundColor: "#111E33",
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#1E3E5B",
+    padding: 12,
+    marginBottom: 12,
+  },
+  sampleDetailsHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 6,
+  },
+  sampleCategoryBadge: {
+    backgroundColor: "rgba(34, 211, 238, 0.15)",
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: "rgba(34, 211, 238, 0.3)",
+  },
+  sampleCategoryBadgeText: {
+    color: "#22D3EE",
+    fontSize: 10,
+    fontWeight: "700",
+  },
+  sampleCloseBtn: {
+    color: "#94A3B8",
+    fontSize: 13,
+    fontWeight: "700",
+    paddingHorizontal: 4,
+  },
+  sampleTacticsTitle: {
+    color: "#FDE68A",
+    fontSize: 11,
+    fontWeight: "700",
+    marginTop: 4,
+  },
+  sampleTacticsBody: {
+    color: "#E2E8F0",
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 2,
+  },
+  sampleActionHint: {
+    marginTop: 8,
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: "#1E334D",
+  },
+  sampleActionHintText: {
+    color: "#34D399",
+    fontSize: 10,
     fontWeight: "600",
   },
   footer: {

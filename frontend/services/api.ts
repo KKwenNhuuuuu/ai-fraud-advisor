@@ -18,17 +18,24 @@ import {
  * For iOS Simulator: "localhost" or "127.0.0.1" can be used.
  */
 export const BACKEND_CONFIG = {
-  // Set your local computer IP here:
-  LAN_IP: "192.168.1.100",
+  // Gán đường dẫn HTTPS sau khi deploy lên Render / Vercel vào đây (ví dụ: "https://antifraud-api.onrender.com")
+  // Nếu để trống (""), app sẽ tự động kết nối qua địa chỉ IP LAN máy tính bên dưới.
+  REMOTE_URL: "",
+
+  // Địa chỉ IP LAN máy tính khi chạy backend cục bộ
+  LAN_IP: "192.168.1.11",
   PORT: 8000,
 
   /**
    * Returns the base URL for the FastAPI backend.
-   * Can also be overridden by EXPO_PUBLIC_API_URL in .env if defined.
+   * Priority: EXPO_PUBLIC_API_URL > REMOTE_URL > LAN_IP:PORT
    */
   get API_BASE_URL(): string {
     if (typeof process !== "undefined" && process.env?.EXPO_PUBLIC_API_URL) {
       return process.env.EXPO_PUBLIC_API_URL.replace(/\/$/, "");
+    }
+    if (this.REMOTE_URL && this.REMOTE_URL.trim().length > 0) {
+      return this.REMOTE_URL.trim().replace(/\/$/, "");
     }
     return `http://${this.LAN_IP}:${this.PORT}`;
   },
@@ -48,8 +55,8 @@ function mapBackendResponseToRiskResult(
     inputType === "image"
       ? "Ảnh chụp màn hình"
       : inputType === "qr"
-      ? "Mã QR"
-      : "Tin nhắn & Liên kết";
+        ? "Mã QR"
+        : "Tin nhắn & Liên kết";
 
   let chip = `${data.riskLevel}  /  ${data.fraudType.replace("_", " ")}`;
   let headline = "CẦN THẬN TRỌNG";
@@ -76,13 +83,14 @@ function mapBackendResponseToRiskResult(
     chip,
     headline,
     eyebrow: data.fraudType,
-    summary,
+    summary: data.explanation ? data.explanation : summary,
+    explanation: data.explanation,
     identityTheftRisk: data.identityTheftRisk,
     identity: data.identityTheftRisk
       ? {
-          title: "CẢNH BÁO ĐÁNH CẮP DANH TÍNH &\nVAY TIỀN TRÁI PHÉP",
-          body: "Kẻ gian đang cố gắng chiếm đoạt hình ảnh CCCD, ảnh chân dung/Face ID hoặc mã OTP của bạn để mở tài khoản khống hoặc tạo khoản vay nợ mạo danh.",
-        }
+        title: "CẢNH BÁO ĐÁNH CẮP DANH TÍNH &\nVAY TIỀN TRÁI PHÉP",
+        body: "Kẻ gian đang cố gắng chiếm đoạt hình ảnh CCCD, ảnh chân dung/Face ID hoặc mã OTP của bạn để mở tài khoản khống hoặc tạo khoản vay nợ mạo danh.",
+      }
       : undefined,
     evidenceTitle: "Dấu hiệu nghi vấn & Phân tích chuyên gia",
     flags:
@@ -117,6 +125,9 @@ export async function analyzeContent(
   const backendInputType: "text" | "image" | "url" =
     inputType === "qr" ? "url" : inputType;
 
+  console.log(`[VI3W API] 🚀 Calling: ${endpoint}`);
+  console.log(`[VI3W API] 📤 Payload:`, { input_type: backendInputType, content: content.slice(0, 80) });
+
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 14000); // Allow time for LLM analysis
@@ -138,19 +149,21 @@ export async function analyzeContent(
 
     if (response.ok) {
       const data: AnalyzeResponse = await response.json();
+      console.log(`[VI3W API] ✅ Received response:`, data);
       if (data && data.riskLevel) {
         return mapBackendResponseToRiskResult(data, inputType);
       }
     }
 
     console.warn(
-      `[API] Server responded with status ${response.status}. Using on-device fallback.`
+      `[VI3W API] ⚠️ Server returned status ${response.status}. Using on-device fallback.`
     );
     return classify(content, inputType);
   } catch (error) {
-    console.info(
-      `[API] FastAPI backend unreachable at ${endpoint}. Using on-device cybersecurity advisor fallback: `,
-      error instanceof Error ? error.message : String(error)
+    console.warn(
+      `[VI3W API] ❌ Backend UNREACHABLE at ${endpoint}. Root cause: ${
+        error instanceof Error ? error.message : String(error)
+      }. Using on-device fallback.`
     );
     return classify(content, inputType);
   }
