@@ -11,6 +11,7 @@ import {
   type RiskResult,
   type Sample,
 } from "@/components/shieldvn/data";
+import { analyzeContent } from "../../services/api";
 
 export default function Index() {
   const [text, setText] = useState("");
@@ -18,8 +19,18 @@ export default function Index() {
   const [result, setResult] = useState<RiskResult | null>(null);
   const [reporting, setReporting] = useState(false);
 
-  const start = (input: string, kind: InputKind) => {
-    setPending(classify(input, kind));
+  const start = async (input: string, kind: InputKind) => {
+    // Initialize loading state with heuristic fallback preview
+    const fallback = classify(input, kind);
+    setPending(fallback);
+
+    try {
+      // Call live FastAPI / Cloud backend
+      const liveResult = await analyzeContent(kind, input);
+      setPending(liveResult);
+    } catch (err) {
+      console.info("[Web API] Failed to reach live backend, keeping on-device result", err);
+    }
   };
 
   const finish = useCallback(() => {
@@ -40,7 +51,7 @@ export default function Index() {
 
   const onSample = (s: Sample) => {
     setText(s.text);
-    start(s.text, s.kind);
+    // Fill text into input box, wait for user to press analyze
   };
 
   const back = () => {

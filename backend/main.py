@@ -308,6 +308,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.config.settings import APP_NAME, APP_VERSION
 from backend.api.routes.analyze import router as analyze_router
 from backend.api.routes.health import router as health_router
+from backend.api.routes.knowledge import router as knowledge_router
+from backend.database import init_db
 
 
 app = FastAPI(
@@ -325,6 +327,11 @@ app.add_middleware(
 )
 
 
+@app.on_event("startup")
+def initialize_database() -> None:
+    init_db()
+
+
 @app.get("/")
 def root():
     return {
@@ -336,3 +343,4 @@ def root():
 
 app.include_router(health_router)
 app.include_router(analyze_router)
+app.include_router(knowledge_router)

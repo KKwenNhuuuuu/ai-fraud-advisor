@@ -18,17 +18,24 @@ import {
  * For iOS Simulator: "localhost" or "127.0.0.1" can be used.
  */
 export const BACKEND_CONFIG = {
-  // Set your local computer IP here:
-  LAN_IP: "192.168.1.100",
+  // Gán đường dẫn HTTPS sau khi deploy lên Render / Vercel vào đây (ví dụ: "https://antifraud-api.onrender.com")
+  // Nếu để trống (""), app sẽ tự động kết nối qua địa chỉ IP LAN máy tính bên dưới.
+  REMOTE_URL: "https://ai-fraud-advisor.onrender.com/",
+
+  // Địa chỉ IP LAN máy tính khi chạy backend cục bộ
+  LAN_IP: "[IP_ADDRESS]",
   PORT: 8000,
 
   /**
    * Returns the base URL for the FastAPI backend.
-   * Can also be overridden by EXPO_PUBLIC_API_URL in .env if defined.
+   * Priority: EXPO_PUBLIC_API_URL > REMOTE_URL > LAN_IP:PORT
    */
   get API_BASE_URL(): string {
     if (typeof process !== "undefined" && process.env?.EXPO_PUBLIC_API_URL) {
       return process.env.EXPO_PUBLIC_API_URL.replace(/\/$/, "");
+    }
+    if (this.REMOTE_URL && this.REMOTE_URL.trim().length > 0) {
+      return this.REMOTE_URL.trim().replace(/\/$/, "");
     }
     return `http://${this.LAN_IP}:${this.PORT}`;
   },
@@ -48,8 +55,8 @@ function mapBackendResponseToRiskResult(
     inputType === "image"
       ? "Ảnh chụp màn hình"
       : inputType === "qr"
-      ? "Mã QR"
-      : "Tin nhắn & Liên kết";
+        ? "Mã QR"
+        : "Tin nhắn & Liên kết";
 
   let chip = `${data.riskLevel}  /  ${data.fraudType.replace("_", " ")}`;
   let headline = "CẦN THẬN TRỌNG";
@@ -76,13 +83,14 @@ function mapBackendResponseToRiskResult(
     chip,
     headline,
     eyebrow: data.fraudType,
-    summary,
+    summary: data.explanation ? data.explanation : summary,
+    explanation: data.explanation,
     identityTheftRisk: data.identityTheftRisk,
     identity: data.identityTheftRisk
       ? {
-          title: "CẢNH BÁO ĐÁNH CẮP DANH TÍNH &\nVAY TIỀN TRÁI PHÉP",
-          body: "Kẻ gian đang cố gắng chiếm đoạt hình ảnh CCCD, ảnh chân dung/Face ID hoặc mã OTP của bạn để mở tài khoản khống hoặc tạo khoản vay nợ mạo danh.",
-        }
+        title: "CẢNH BÁO ĐÁNH CẮP DANH TÍNH &\nVAY TIỀN TRÁI PHÉP",
+        body: "Kẻ gian đang cố gắng chiếm đoạt hình ảnh CCCD, ảnh chân dung/Face ID hoặc mã OTP của bạn để mở tài khoản khống hoặc tạo khoản vay nợ mạo danh.",
+      }
       : undefined,
     evidenceTitle: "Dấu hiệu nghi vấn & Phân tích chuyên gia",
     flags:
@@ -117,6 +125,9 @@ export async function analyzeContent(
   const backendInputType: "text" | "image" | "url" =
     inputType === "qr" ? "url" : inputType;
 
+  console.log(`[VI3W API] 🚀 Calling: ${endpoint}`);
+  console.log(`[VI3W API] 📤 Payload:`, { input_type: backendInputType, content: content.slice(0, 80) });
+
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 14000); // Allow time for LLM analysis
@@ -138,21 +149,95 @@ export async function analyzeContent(
 
     if (response.ok) {
       const data: AnalyzeResponse = await response.json();
+      console.log(`[VI3W API] ✅ Received response:`, data);
       if (data && data.riskLevel) {
         return mapBackendResponseToRiskResult(data, inputType);
       }
     }
 
     console.warn(
-      `[API] Server responded with status ${response.status}. Using on-device fallback.`
+      `[VI3W API] ⚠️ Server returned status ${response.status}. Using on-device fallback.`
     );
     return classify(content, inputType);
   } catch (error) {
-    console.info(
-      `[API] FastAPI backend unreachable at ${endpoint}. Using on-device cybersecurity advisor fallback: `,
-      error instanceof Error ? error.message : String(error)
+    console.warn(
+      `[VI3W API] ❌ Backend UNREACHABLE at ${endpoint}. Root cause: ${error instanceof Error ? error.message : String(error)
+      }. Using on-device fallback.`
     );
     return classify(content, inputType);
+  }
+}
+
+export interface UserReportPayload {
+  content: string;
+  input_type?: "text" | "image" | "url" | "qr";
+  title?: string;
+  risk_level?: string;
+  identity_theft_risk?: boolean;
+  reporter_note?: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface UserReportResponse {
+  success: boolean;
+  message: string;
+  report_id: number;
+}
+
+/**
+ * Submits an end-user fraud report to backend SQLite database (anonymized on backend).
+ */
+export async function submitUserReport(
+  payload: UserReportPayload
+): Promise<UserReportResponse> {
+  const endpoint = `${BACKEND_CONFIG.API_BASE_URL}/api/report`;
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Report request failed with status ${response.status}.`);
+    }
+
+    const result: UserReportResponse = await response.json();
+    if (!result.success || !result.report_id) {
+      throw new Error(result.message || "The report was not saved.");
+    }
+    return result;
+  } catch (error) {
+    console.error("[VI3W API] Submit report failed:", error);
+    throw error;
+  }
+}
+
+/**
+ * Retrieves community knowledge base items from backend.
+ */
+export async function getCommunityKnowledge(
+  limit: number = 20,
+  offset: number = 0,
+  source?: string,
+  riskLevel?: string
+) {
+  let url = `${BACKEND_CONFIG.API_BASE_URL}/api/knowledge?limit=${limit}&offset=${offset}`;
+  if (source) url += `&source=${encodeURIComponent(source)}`;
+  if (riskLevel) url += `&risk_level=${encodeURIComponent(riskLevel)}`;
+
+  try {
+    const res = await fetch(url);
+    if (!res.ok) {
+      throw new Error(`Knowledge request failed with status ${res.status}.`);
+    }
+    return await res.json();
+  } catch (error) {
+    console.error("[VI3W API] Fetch knowledge failed:", error);
+    throw error;
   }
 }
 

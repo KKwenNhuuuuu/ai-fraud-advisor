@@ -247,7 +247,7 @@ export const Result: React.FC<ResultProps> = ({ result, onBack, onReport }) => {
               isSevere && styles.reportButtonTextWhite,
             ]}
           >
-            Report Fraud
+            Báo cáo vụ này
           </Text>
         </TouchableOpacity>
         <Text style={styles.reportHintText}>

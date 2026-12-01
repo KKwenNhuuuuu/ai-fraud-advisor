@@ -18,17 +18,17 @@ export const ReportModal: React.FC<ReportModalProps> = ({
     <Modal transparent visible={visible} animationType="slide">
       <View style={styles.overlay}>
         <View style={styles.card}>
-          <Text style={styles.badgeText}>COMMUNITY SAFETY</Text>
+          <Text style={styles.badgeText}>AN TOÀN CỘNG ĐỒNG</Text>
 
-          <Text style={styles.title}>Share a fraud report</Text>
+          <Text style={styles.title}>Báo cáo vụ nghi lừa đảo</Text>
           <Text style={styles.subtitle}>
-            Help warn others about a suspicious sender, scam link, or impersonation attempt.
+            Chia sẻ dấu hiệu về người gửi đáng ngờ, đường dẫn lừa đảo hoặc hành vi mạo danh để cảnh báo cộng đồng.
           </Text>
 
           <View style={styles.tipBox}>
-            <Text style={styles.tipTitle}>Share signals, not personal data.</Text>
+            <Text style={styles.tipTitle}>Chỉ chia sẻ dấu hiệu, không gửi dữ liệu cá nhân.</Text>
             <Text style={styles.tipDescription}>
-              Include the suspicious URL, phone number, and manipulative tactics. Never include ID card photos, account numbers, passwords, or OTPs.
+              Số điện thoại, CCCD/CMND, số tài khoản, mật khẩu và OTP sẽ được lọc trước khi lưu.
             </Text>
           </View>
 
@@ -37,7 +37,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
             activeOpacity={0.85}
             onPress={onSave}
           >
-            <Text style={styles.saveButtonText}>Save Report</Text>
+            <Text style={styles.saveButtonText}>Gửi báo cáo</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -45,11 +45,11 @@ export const ReportModal: React.FC<ReportModalProps> = ({
             activeOpacity={0.7}
             onPress={onCancel}
           >
-            <Text style={styles.cancelButtonText}>Cancel</Text>
+            <Text style={styles.cancelButtonText}>Hủy</Text>
           </TouchableOpacity>
 
           <Text style={styles.footerNote}>
-            PROTOTYPE PREVIEW · NO DATA IS SUBMITTED
+            DỮ LIỆU BÁO CÁO ĐƯỢC VÔ DANH HÓA TRƯỚC KHI LƯU
           </Text>
         </View>
       </View>
