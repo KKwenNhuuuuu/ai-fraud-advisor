@@ -17,6 +17,14 @@ Backend sử dụng Python, FastAPI và hệ thống phát hiện lừa đảo n
 | GET | `/` | API root |
 | GET | `/health` | Health check |
 | POST | `/api/analyze` | Analyze suspicious content |
+| POST | `/api/report` | Submit an anonymized community fraud report |
+| GET | `/api/knowledge` | Retrieve community knowledge items |
+
+Community data is stored in `backend/antifraud_community.db` (SQLite). The
+`knowledge_base` table receives HIGH/CRITICAL analysis results, while user
+submissions are stored separately in `user_reports`. Phone numbers, national
+ID numbers, OTPs, account numbers, email addresses, and image payloads are
+redacted before database writes.
 
 ### Supported input types
 

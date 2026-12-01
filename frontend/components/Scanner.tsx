@@ -29,6 +29,7 @@ interface ScannerProps {
   onQr: () => void;
   onImage: (base64OrUri: string, rawUri?: string) => void;
   onSample: (sample: Sample) => void;
+  onOpenHistory?: () => void;
 }
 
 export const Scanner: React.FC<ScannerProps> = ({
@@ -39,6 +40,7 @@ export const Scanner: React.FC<ScannerProps> = ({
   onQr,
   onImage,
   onSample,
+  onOpenHistory,
 }) => {
   const [selectedSample, setSelectedSample] = useState<Sample | null>(null);
 
@@ -157,9 +159,22 @@ export const Scanner: React.FC<ScannerProps> = ({
           </View>
         </View>
 
-        <View style={styles.statusPill}>
-          <View style={styles.statusDot} />
-          <Text style={styles.statusText}>AI Agent Active</Text>
+        <View style={styles.headerRight}>
+          {onOpenHistory && (
+            <TouchableOpacity
+              style={styles.historyBtn}
+              activeOpacity={0.75}
+              onPress={onOpenHistory}
+            >
+              <Text style={styles.historyIconText}>🕒</Text>
+              <Text style={styles.historyBtnText}>Lịch sử</Text>
+            </TouchableOpacity>
+          )}
+
+          <View style={styles.statusPill}>
+            <View style={styles.statusDot} />
+            <Text style={styles.statusText}>AI Active</Text>
+          </View>
         </View>
       </View>
 
@@ -364,6 +379,30 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     height: 48,
+  },
+  headerRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  historyBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#1E293B",
+    paddingVertical: 5,
+    paddingHorizontal: 9,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#334155",
+  },
+  historyIconText: {
+    fontSize: 12,
+    marginRight: 4,
+  },
+  historyBtnText: {
+    color: "#E2E8F0",
+    fontSize: 11,
+    fontWeight: "600",
   },
   branding: {
     flexDirection: "row",

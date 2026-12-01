@@ -265,3 +265,36 @@ def test_parse_vietqr_rejects_negative_amount():
 
     with pytest.raises(VietQRParseError):
         parse_vietqr(payload)
+
+def test_parse_vietqr_rejects_malformed_nested_account_info():
+    from backend.utils.vietqr_parser import (
+        VietQRParseError,
+        calculate_crc16,
+        parse_vietqr,
+    )
+    import pytest
+
+    def make_tlv(tag, value):
+        return f"{tag}{len(value):02d}{value}"
+
+    # Nested tag 01 is malformed:
+    # Tag 00 declares length 06, but only contains "97".
+    malformed_nested = "000697"
+
+    merchant_account = (
+        make_tlv("00", "A000000727")
+        + make_tlv("01", malformed_nested)
+        + make_tlv("02", "QRIBFTTA")
+    )
+
+    payload = (
+        make_tlv("00", "01")
+        + make_tlv("01", "11")
+        + make_tlv("38", merchant_account)
+    )
+
+    crc_input = payload + "6304"
+    payload = crc_input + calculate_crc16(crc_input)
+
+    with pytest.raises(VietQRParseError):
+        parse_vietqr(payload)
