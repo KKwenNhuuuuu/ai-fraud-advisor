@@ -132,7 +132,8 @@ from backend.schemas.common import DetectionResult
 from backend.schemas.response import AnalyzeResponse
 from backend.services.risk_engine import RiskEngine
 from backend.services.gemini_service import GeminiService
-
+from backend.services.qr_decoder import QRDecoder
+from backend.services.ocr_service import OCRService
 
 class AnalysisService:
     """
@@ -142,7 +143,7 @@ class AnalysisService:
     Supported public input types:
         - text
         - url
-        - image (not implemented yet)
+        - image (Base64 QR decoding and OCR)
     """
 
     def __init__(self):
@@ -155,10 +156,11 @@ class AnalysisService:
         # URL and QR detectors
         self.url_detector = URLDetector()
         self.qr_detector = QRDetector()
-
+        self.qr_decoder = QRDecoder()
         # AI explanation layer
         self.gemini_service = GeminiService()
-
+        self.ocr_service = OCRService()
+    
     def analyze(
         self,
         content: str,
@@ -173,13 +175,6 @@ class AnalysisService:
         if input_type not in ("text", "url", "image"):
             raise ValueError(
                 "input_type must be 'text', 'url', or 'image'."
-            )
-
-        # Image decoding has not been implemented.
-        if input_type == "image":
-            raise NotImplementedError(
-                "Image analysis is not available yet. "
-                "Image decoding and OCR must be implemented first."
             )
 
         # Validate content
@@ -202,6 +197,52 @@ class AnalysisService:
                 self._analyze_url(content)
             )
 
+        
+        elif input_type == "image":
+            # Step 1: Decode Base64 into an OpenCV image once.
+            image = self.qr_decoder.decode_image(content)
+
+            # Step 2: Try QR decoding first.
+            qr_payload = self.qr_decoder.try_decode_image(image)
+
+            if qr_payload:
+                normalized_payload = qr_payload.lower()
+
+                if normalized_payload.startswith(
+                    ("https://", "http://", "www.")
+                ):
+                    # URL QR
+                    detection_results.append(
+                        self.url_detector.detect(qr_payload, "url")
+                    )
+
+                elif qr_payload.startswith("000201"):
+                    # EMVCo / VietQR payment QR
+                    detection_results.append(
+                        self.qr_detector.detect(qr_payload, "url")
+                    )
+
+                else:
+                    # Ordinary text QR
+                    detection_results.extend(
+                        self._analyze_text(qr_payload)
+                    )
+
+            else:
+                # Step 3: No readable QR found -> fallback to OCR.
+                extracted_text = self.ocr_service.extract_text(image)
+
+                if not extracted_text.strip():
+                    raise ValueError(
+                        "No readable QR code or text found in image."
+                    )
+
+                # Step 4: Analyze extracted text.
+                detection_results.extend(
+                    self._analyze_text(extracted_text)
+                )
+
+
         # Risk Engine is the only component that determines risk.
         risk_assessment = RiskEngine.assess(
             detection_results=detection_results,
@@ -209,7 +250,6 @@ class AnalysisService:
         )
 
         # Gemini only explains the existing assessment.
-        # It must never change the Risk Engine decision.
         explanation = self.gemini_service.explain(
             risk_assessment=risk_assessment,
             detection_results=detection_results,
@@ -218,6 +258,7 @@ class AnalysisService:
         risk_assessment.explanation = explanation
 
         return risk_assessment
+        
 
     def _analyze_text(
         self,

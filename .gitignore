@@ -39,3 +39,12 @@ Thumbs.db
 Desktop.ini
 # Local test notes
 /note.txt
+
+# Machine Learning - temporary development, datasets and training artifacts
+/ai_training/
+
+# Trained ML model artifacts
+/backend/models/text_classifier/
+
+# Local ML evaluation outputs
+/backend/models/evaluation/

@@ -30,11 +30,11 @@ def analyze_fraud(payload: AnalyzeRequest):
             detail="Content cannot be empty.",
         )
 
-    if input_type == "image":
-        raise HTTPException(
-            status_code=status.HTTP_501_NOT_IMPLEMENTED,
-            detail="Image analysis is not implemented yet.",
-        )
+    # if input_type == "image":
+    #     raise HTTPException(
+    #         status_code=status.HTTP_501_NOT_IMPLEMENTED,
+    #         detail="Image analysis is not implemented yet.",
+    #     )
 
     try:
         result = analysis_service.analyze(

@@ -129,13 +129,62 @@ class TestAnalysisService:
         for detector in detectors:
             detector.detect.assert_not_called()
 
-    def test_image_input_is_not_supported(self):
-        with pytest.raises(NotImplementedError):
-            self.service.analyze(
-                "image_payload",
-                "image",
-            )
+    def test_image_input_decodes_qr_and_calls_qr_detector(self):
+        import numpy as np
 
+        # Mock image decoding
+        fake_image = np.ones((100, 100, 3), dtype=np.uint8)
+
+        self.service.qr_decoder.decode_image = MagicMock(
+            return_value=fake_image
+        )
+
+        # Mock QR decoding
+        self.service.qr_decoder.try_decode_image = MagicMock(
+            return_value="000201010212..."
+        )
+
+        # Mock QR detector
+        self.service.qr_detector.detect = MagicMock(
+            return_value=make_result(
+                detector_name="qr_detector",
+            )
+        )
+
+        # Mock text detectors
+        self.service.text_detector.detect = MagicMock()
+        self.service.identity_detector.detect = MagicMock()
+        self.service.payment_detector.detect = MagicMock()
+        self.service.impersonation_detector.detect = MagicMock()
+        self.service.url_detector.detect = MagicMock()
+
+        # Mock OCR: QR exists, so OCR must not run
+        self.service.ocr_service.extract_text = MagicMock()
+
+        # Mock Gemini
+        self.service.gemini_service.explain = MagicMock(
+            return_value=None
+        )
+
+        self.service.analyze(
+            "valid_base64_image",
+            "image",
+        )
+
+        self.service.qr_decoder.decode_image.assert_called_once_with(
+            "valid_base64_image"
+        )
+
+        self.service.qr_decoder.try_decode_image.assert_called_once_with(
+            fake_image
+        )
+
+        self.service.qr_detector.detect.assert_called_once_with(
+            "000201010212...",
+            "url",
+        )
+
+        self.service.ocr_service.extract_text.assert_not_called()
     def test_invalid_input_type_raises_error(self):
         with pytest.raises(ValueError):
             self.service.analyze(
@@ -258,3 +307,90 @@ class TestAnalysisService:
         assert "detection_results" in args.kwargs
         assert args.kwargs["risk_assessment"].riskLevel == "LOW"
         assert len(args.kwargs["detection_results"]) == 5
+    def test_image_without_qr_uses_ocr_fallback(self):
+        import numpy as np
+
+        fake_image = np.ones((100, 100, 3), dtype=np.uint8)
+        extracted_text = "Tai khoan cua ban bi khoa. Vui long xac minh OTP."
+
+        self.service.qr_decoder.decode_image = MagicMock(
+            return_value=fake_image
+        )
+        self.service.qr_decoder.try_decode_image = MagicMock(
+            return_value=None
+        )
+        self.service.ocr_service.extract_text = MagicMock(
+            return_value=extracted_text
+        )
+
+        # Mock all five text detectors
+        self.service.text_detector.detect = MagicMock(
+            return_value=make_result(detector_name="text_detector")
+        )
+        self.service.identity_detector.detect = MagicMock(
+            return_value=make_result(detector_name="identity_detector")
+        )
+        self.service.payment_detector.detect = MagicMock(
+            return_value=make_result(detector_name="payment_detector")
+        )
+        self.service.impersonation_detector.detect = MagicMock(
+            return_value=make_result(detector_name="impersonation_detector")
+        )
+        self.service.url_detector.detect = MagicMock(
+            return_value=make_result(detector_name="url_detector")
+        )
+
+        self.service.gemini_service.explain = MagicMock(
+            return_value=None
+        )
+
+        self.service.analyze("valid_base64_image", "image")
+
+        self.service.ocr_service.extract_text.assert_called_once_with(
+            fake_image
+        )
+
+        self.service.text_detector.detect.assert_called_once_with(
+            extracted_text, "text"
+        )
+        self.service.identity_detector.detect.assert_called_once_with(
+            extracted_text, "text"
+        )
+        self.service.payment_detector.detect.assert_called_once_with(
+            extracted_text, "text"
+        )
+        self.service.impersonation_detector.detect.assert_called_once_with(
+            extracted_text, "text"
+        )
+        self.service.url_detector.detect.assert_called_once_with(
+            extracted_text, "text"
+        )
+
+    def test_image_without_qr_or_text_raises_error(self):
+        import numpy as np
+
+        fake_image = np.ones((100, 100, 3), dtype=np.uint8)
+
+        self.service.qr_decoder.decode_image = MagicMock(
+            return_value=fake_image
+        )
+        self.service.qr_decoder.try_decode_image = MagicMock(
+            return_value=None
+        )
+        self.service.ocr_service.extract_text = MagicMock(
+            return_value=""
+        )
+
+        self.service.gemini_service.explain = MagicMock()
+
+        with pytest.raises(
+            ValueError,
+            match="No readable QR code or text"
+        ):
+            self.service.analyze("valid_base64_image", "image")
+
+        self.service.ocr_service.extract_text.assert_called_once_with(
+            fake_image
+        )
+
+        self.service.gemini_service.explain.assert_not_called()
