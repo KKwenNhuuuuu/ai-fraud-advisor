@@ -84,6 +84,3 @@ ENABLE_URL_CLASSIFIER = os.getenv(
     "ENABLE_URL_CLASSIFIER",
     "false"
 ).lower() == "true"
-# GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "AQ.Ab8RN6Ln03NGE9wDRv_VTpzKxISzYxpKzPtivID54e01KQ3-3w")
-# GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
-# GEMINI_TIMEOUT = float(os.getenv("GEMINI_TIMEOUT", "15"))

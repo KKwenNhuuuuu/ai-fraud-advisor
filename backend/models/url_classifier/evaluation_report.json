@@ -1,0 +1,44 @@
+{
+  "created_at": "2026-12-02T10:51:05",
+  "model_type": "linear_svc",
+  "feature": "TF-IDF character n-grams (2-5)",
+  "label_policy": "SMS_WEAK_LABEL",
+  "training_samples": 453,
+  "validation_samples": 70,
+  "validation_metrics": {
+    "logistic_regression": {
+      "accuracy": 0.8857,
+      "precision_scam": 0.7879,
+      "recall_scam": 0.963,
+      "f1_scam": 0.8667,
+      "confusion_matrix": [
+        [
+          36,
+          7
+        ],
+        [
+          1,
+          26
+        ]
+      ]
+    },
+    "linear_svc": {
+      "accuracy": 0.9571,
+      "precision_scam": 0.9,
+      "recall_scam": 1.0,
+      "f1_scam": 0.9474,
+      "confusion_matrix": [
+        [
+          40,
+          3
+        ],
+        [
+          0,
+          27
+        ]
+      ]
+    }
+  },
+  "selection_metric": "validation_scam_f1",
+  "test_evaluated": false
+}

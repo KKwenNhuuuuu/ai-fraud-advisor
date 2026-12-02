@@ -9,3 +9,6 @@ google-genai>=2.33.0,<3.0.0
 pytest>=8.0.0
 opencv-python-headless>=4.10.0
 easyocr>=1.7.2
+joblib>=1.6.0
+scikit-learn>=1.7.2
+sentence-transformers>=6.3.0

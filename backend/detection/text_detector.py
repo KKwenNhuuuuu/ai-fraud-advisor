@@ -55,6 +55,9 @@ class TextDetector(BaseDetector):
         r"cap nhat thong tin",
         r"truy cap ngay",
         r"lam theo huong dan",
+        r"login url",
+        r"login at",
+        r"sign in",
     )
 
     URGENCY_PATTERNS = (
@@ -77,8 +80,20 @@ class TextDetector(BaseDetector):
         r"thong tin dang nhap",
         r"tai khoan ngan hang",
         r"ma pin",
+        r"\bpassword\b",
+        r"\bpasscode\b",
+
+    )
+    ACCOUNT_PATTERNS = (
+    r"\baccount\b",
+    r"\btai khoan\b",
     )
 
+    LOGIN_URL_PATTERNS = (
+        r"\blogin\s*url\b",
+        r"\blogin\s+at\b",
+        r"\bsign\s*in\b",
+    )
     PRIZE_PATTERNS = (
         r"trung thuong",
         r"nhan thuong",
@@ -126,6 +141,12 @@ class TextDetector(BaseDetector):
             "prize": self._find_matches(
                 text, self.PRIZE_PATTERNS
             ),
+            "account": self._find_matches(
+                text, self.ACCOUNT_PATTERNS
+            ),
+            "login_url": self._find_matches(
+                text, self.LOGIN_URL_PATTERNS
+            ),
         }
 
     # --------------------------------------------------------
@@ -167,7 +188,8 @@ class TextDetector(BaseDetector):
         has_urgency = bool(signals["urgency"])
         has_credentials = bool(signals["credentials"])
         has_prize = bool(signals["prize"])
-
+        has_account = bool(signals["account"])
+        has_login_url = bool(signals["login_url"])
         # ----------------------------------------------------
         # COMBINATION-BASED RULES
         # ----------------------------------------------------
@@ -202,7 +224,15 @@ class TextDetector(BaseDetector):
                 "Tin nhắn thông báo trúng thưởng hoặc nhận quà "
                 "kèm yêu cầu truy cập hoặc thao tác."
             )
-
+        # Rule 4: Account credentials exposed through a login URL.
+        if has_account and has_credentials and has_login_url:
+            suspicious = True
+            confidence = max(confidence, 0.94)
+            reasons.append(
+                "Tin nhắn chứa thông tin tài khoản, mật khẩu "
+                "và đường dẫn đăng nhập, có dấu hiệu phishing "
+                "hoặc đánh cắp thông tin xác thực."
+            )
         # ----------------------------------------------------
         # BUILD EVIDENCE
         # ----------------------------------------------------
@@ -271,12 +301,16 @@ class TextDetector(BaseDetector):
                     "urgency": has_urgency,
                     "credentials": has_credentials,
                     "prize": has_prize,
+                    "account": has_account,
+                    "login_url": has_login_url,
                 },
                 "matched_patterns": {
                     "actions": signals["actions"],
                     "urgency": signals["urgency"],
                     "credentials": signals["credentials"],
                     "prize": signals["prize"],
+                    "account": signals["account"],
+                    "login_url": signals["login_url"],
                 },
                 "method": "rule_based",
             },

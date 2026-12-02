@@ -110,6 +110,9 @@ class ImpersonationDetector(BaseDetector):
             r"\bem oi\b",
             r"\bcon dang gap nan\b",
             r"\bcon dang cap cuu\b",
+            r"\bban toi\b",
+            r"\bnguoi quen\b",
+            r"\bdong nghiep\b",
         ),                               
     }
 
@@ -130,6 +133,10 @@ class ImpersonationDetector(BaseDetector):
         r"\bduoc phan cong\b",
         r"\bco quan chung toi\b",
         r"\bben toi\b",
+        r"\bnho anh giup\b",
+        r"\bnho chi giup\b",
+        r"\bnho ban toi\b",
+        r"\bban giup toi\b",
     )
 
     # --------------------------------------------------------
@@ -178,6 +185,11 @@ class ImpersonationDetector(BaseDetector):
         r"\btai khoan.*giao dich bat thuong\b",
         r"\bxac minh tai khoan\b",
         r"\bxu ly tai khoan\b",
+        # Informal money-transfer requests
+        r"\bchuyen giup\b",
+        r"\bchuyen ho\b",
+        r"\bban giup toi chuyen\b",
+        r"\bchuyen\s+[0-9o]{2,}\s*(?:tr|trieu)\b",
     )
 
     # --------------------------------------------------------
@@ -208,6 +220,9 @@ class ImpersonationDetector(BaseDetector):
         r"\btam khoa tai khoan\b",
         r"\bnguy co bi khoa\b",
         r"\bse tam khoa\b",
+        r"\bviec rat gap\b",
+        r"\blap tuc xu ly\b",
+        r"\bxu ly ngay\b",
     )
 
     # --------------------------------------------------------
