@@ -26,9 +26,9 @@ export const ReportModal: React.FC<ReportModalProps> = ({
           </Text>
 
           <View style={styles.tipBox}>
-            <Text style={styles.tipTitle}>Chỉ chia sẻ dấu hiệu, không gửi dữ liệu cá nhân.</Text>
+            <Text style={styles.tipTitle}>Báo cáo này sẽ được gửi lên máy chủ.</Text>
             <Text style={styles.tipDescription}>
-              Số điện thoại, CCCD/CMND, số tài khoản, mật khẩu và OTP sẽ được lọc trước khi lưu.
+              Hãy tránh gửi CCCD, mật khẩu, OTP hoặc dữ liệu riêng tư. Hệ thống sẽ cố gắng ẩn một số thông tin trước khi lưu, nhưng không thể đảm bảo nhận diện mọi dữ liệu nhạy cảm.
             </Text>
           </View>
 
@@ -49,7 +49,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
           </TouchableOpacity>
 
           <Text style={styles.footerNote}>
-            DỮ LIỆU BÁO CÁO ĐƯỢC VÔ DANH HÓA TRƯỚC KHI LƯU
+            BÁO CÁO ĐƯỢC LƯU ĐỂ XEM XÉT, KHÔNG TỰ ĐỘNG HUẤN LUYỆN AI
           </Text>
         </View>
       </View>

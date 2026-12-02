@@ -11,13 +11,9 @@ const MESSAGES = [
 
 interface ProcessingModalProps {
   visible: boolean;
-  onDone: () => void;
 }
 
-export const ProcessingModal: React.FC<ProcessingModalProps> = ({
-  visible,
-  onDone,
-}) => {
+export const ProcessingModal: React.FC<ProcessingModalProps> = ({ visible }) => {
   const [step, setStep] = useState(0);
   const spinValue = React.useRef(new Animated.Value(0)).current;
 
@@ -28,8 +24,8 @@ export const ProcessingModal: React.FC<ProcessingModalProps> = ({
     }
 
     const interval = setInterval(() => {
-      setStep((prev) => prev + 1);
-    }, 700);
+      setStep((prev) => (prev + 1) % MESSAGES.length);
+    }, 1800);
 
     const spinAnimation = Animated.loop(
       Animated.timing(spinValue, {
@@ -46,18 +42,7 @@ export const ProcessingModal: React.FC<ProcessingModalProps> = ({
     };
   }, [visible, spinValue]);
 
-  useEffect(() => {
-    if (visible && step >= MESSAGES.length) {
-      onDone();
-    }
-  }, [step, visible, onDone]);
-
   if (!visible) return null;
-
-  const progressPercent = Math.min(
-    100,
-    Math.round(((step + 1) / MESSAGES.length) * 100)
-  );
 
   const spin = spinValue.interpolate({
     inputRange: [0, 1],
@@ -69,7 +54,7 @@ export const ProcessingModal: React.FC<ProcessingModalProps> = ({
       <View style={styles.overlay}>
         <View style={styles.card}>
           <View style={styles.badge}>
-            <Text style={styles.badgeText}>AI ANALYSIS LIVE</Text>
+            <Text style={styles.badgeText}>ĐANG PHÂN TÍCH</Text>
           </View>
 
           {/* Scanner Visual Circles */}
@@ -105,18 +90,8 @@ export const ProcessingModal: React.FC<ProcessingModalProps> = ({
             {MESSAGES[Math.min(step, MESSAGES.length - 1)]}
           </Text>
 
-          {/* Progress Bar */}
-          <View style={styles.progressBarBackground}>
-            <View
-              style={[
-                styles.progressBarFill,
-                { width: `${progressPercent}%` },
-              ]}
-            />
-          </View>
-
           <Text style={styles.subtext}>
-            Stay here. Your fraud analysis results are on the way.
+            Đang chờ kết quả phân tích từ máy chủ.
           </Text>
         </View>
       </View>
@@ -222,19 +197,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: 8,
     minHeight: 20,
-  },
-  progressBarBackground: {
-    width: "100%",
-    height: 4,
-    backgroundColor: "#273B50",
-    borderRadius: 2,
-    overflow: "hidden",
-    marginTop: 20,
-  },
-  progressBarFill: {
-    height: "100%",
-    backgroundColor: "#34D399",
-    borderRadius: 2,
   },
   subtext: {
     color: "#94A3B8",

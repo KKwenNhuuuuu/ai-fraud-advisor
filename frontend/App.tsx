@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState } from "react";
 import {
   StyleSheet,
   Alert,
@@ -12,6 +12,7 @@ import { Result } from "./components/Result";
 import { ProcessingModal } from "./components/ProcessingModal";
 import { ReportModal } from "./components/ReportModal";
 import { HistoryModal } from "./components/HistoryModal";
+import { CommunityModal } from "./components/CommunityModal";
 
 import {
   CLIPBOARD_TEXT,
@@ -27,53 +28,54 @@ export default function App() {
   const [text, setText] = useState<string>("");
   const [lastAnalyzedContent, setLastAnalyzedContent] = useState<string>("");
   const [lastAnalyzedKind, setLastAnalyzedKind] = useState<InputKind>("text");
-  const [pendingResult, setPendingResult] = useState<RiskResult | null>(null);
   const [activeResult, setActiveResult] = useState<RiskResult | null>(null);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [isReporting, setIsReporting] = useState<boolean>(false);
   const [isHistoryVisible, setIsHistoryVisible] = useState<boolean>(false);
+  const [isCommunityVisible, setIsCommunityVisible] = useState<boolean>(false);
+  const [isHistoricalResult, setIsHistoricalResult] = useState<boolean>(false);
 
-  // Trigger fraud analysis with backend API connection + heuristic fallback
+  // Analyze input, then dismiss the processing overlay when the request completes.
   const startAnalysis = async (content: string, kind: InputKind) => {
     setIsProcessing(true);
     setLastAnalyzedContent(content);
     setLastAnalyzedKind(kind);
+    setIsHistoricalResult(false);
     try {
       const riskData = await analyzeContent(kind, content);
-      setPendingResult(riskData);
+      setActiveResult(riskData);
 
       // Save scan to local device history (max 10 items)
-      try {
-        await saveScanHistory({
-          input_type: kind,
-          preview: content.length > 90 ? `${content.substring(0, 87)}...` : content,
-          risk_level: riskData.level.toUpperCase() as BackendRiskLevel,
-          identity_theft_risk: Boolean(riskData.identityTheftRisk),
-          result: riskData,
-        });
-      } catch {
-        Alert.alert(
-          "Không lưu được lịch sử",
-          "Phân tích vẫn hoàn tất nhưng lịch sử quét chưa được lưu trên thiết bị."
-        );
+      if (riskData.analysisSource !== "unavailable") {
+        try {
+          await saveScanHistory({
+            input_type: kind,
+            preview: kind === "image"
+              ? "Ảnh hoặc mã QR đã phân tích"
+              : content.length > 90
+                ? `${content.substring(0, 87)}...`
+                : content,
+            risk_level: riskData.level.toUpperCase() as BackendRiskLevel,
+            identity_theft_risk: Boolean(riskData.identityTheftRisk),
+            result: riskData,
+          });
+        } catch {
+          Alert.alert(
+            "Không lưu được lịch sử",
+            "Phân tích vẫn hoàn tất nhưng lịch sử quét chưa được lưu trên thiết bị."
+          );
+        }
       }
     } catch (error) {
       console.error("[VI3W] Analysis failure:", error);
       Alert.alert(
-        "Analysis Warning",
-        "Could not contact server. Falling back to on-device security checks."
+        "Không thể phân tích",
+        error instanceof Error ? error.message : "Vui lòng thử lại."
       );
+    } finally {
+      setIsProcessing(false);
     }
   };
-
-  // Called when radar/processing animation completes
-  const handleFinishProcessing = useCallback(() => {
-    setIsProcessing(false);
-    if (pendingResult) {
-      setActiveResult(pendingResult);
-      setPendingResult(null);
-    }
-  }, [pendingResult]);
 
   // Handle manual input text scan
   const handleAnalyzeText = () => {
@@ -93,15 +95,10 @@ export default function App() {
     startAnalysis(CLIPBOARD_TEXT, "text");
   };
 
-  // Handle QR code action
-  const handleQrScan = () => {
-    startAnalysis("QR_CODE: https://secure-pay-transfer.example/pay", "qr");
-  };
-
   // Handle image / screenshot upload with Base64 payload
-  const handleImageUploaded = (base64OrUri: string, rawUri?: string) => {
-    setText(`[Image Attached] ${rawUri || "Screenshot"}`);
-    startAnalysis(base64OrUri, "image");
+  const handleImageUploaded = (base64Image: string) => {
+    setText("[Ảnh đã chọn]");
+    startAnalysis(base64Image, "image");
   };
 
   // Handle sample chips: Fill the input box, wait for user to press "ANALYZE RISK NOW"
@@ -111,14 +108,21 @@ export default function App() {
 
   const handleBackToScanner = () => {
     setActiveResult(null);
+    setIsHistoricalResult(false);
   };
 
   // Submit user report to backend SQLite database
   const handleSaveReport = async () => {
-    setIsReporting(false);
     try {
+      const reportContent = lastAnalyzedKind === "image"
+        ? [
+            "Ảnh/QR đã được phân tích.",
+            activeResult?.summary,
+            ...(activeResult?.flags || []),
+          ].filter(Boolean).join("\n")
+        : lastAnalyzedContent;
       const reportPayload = {
-        content: lastAnalyzedContent || text || "Nghi vấn lừa đảo từ người dùng",
+        content: reportContent || text || "Nghi vấn lừa đảo từ người dùng",
         input_type: lastAnalyzedKind,
         title: activeResult?.eyebrow || "Báo cáo nghi vấn từ người dùng",
         risk_level: activeResult?.level?.toUpperCase() || "UNKNOWN",
@@ -126,13 +130,15 @@ export default function App() {
         reporter_note: activeResult?.summary || "",
         metadata: {
           flags: activeResult?.flags || [],
+          analysis_source: activeResult?.analysisSource || "unknown",
         },
       };
 
       await submitUserReport(reportPayload);
+      setIsReporting(false);
       Alert.alert(
-        "Báo cáo thành công",
-        "Cảm ơn bạn! Thông tin ẩn danh đã được ghi nhận vào CSDL cộng đồng để hỗ trợ huấn luyện AI bảo vệ mọi người."
+        "Đã ghi nhận báo cáo",
+        "Báo cáo đã được lưu để đội ngũ xem xét, hỗ trợ tra cứu hoặc chuẩn bị dữ liệu. Báo cáo không tự động huấn luyện AI."
       );
     } catch (error) {
       console.error("[VI3W] Report submission failed:", error);
@@ -147,6 +153,7 @@ export default function App() {
     setLastAnalyzedContent(item.preview);
     setLastAnalyzedKind(item.input_type);
     setActiveResult(item.result);
+    setIsHistoricalResult(true);
   };
 
   return (
@@ -157,7 +164,11 @@ export default function App() {
         <Result
           result={activeResult}
           onBack={handleBackToScanner}
-          onReport={() => setIsReporting(true)}
+          onReport={
+            isHistoricalResult || activeResult.analysisSource === "unavailable"
+              ? undefined
+              : () => setIsReporting(true)
+          }
         />
       ) : (
         <Scanner
@@ -165,17 +176,16 @@ export default function App() {
           onChange={setText}
           onAnalyze={handleAnalyzeText}
           onAnalyzeClipboard={handleAnalyzeClipboard}
-          onQr={handleQrScan}
           onImage={handleImageUploaded}
           onSample={handleSampleSelect}
           onOpenHistory={() => setIsHistoryVisible(true)}
+          onOpenCommunity={() => setIsCommunityVisible(true)}
         />
       )}
 
       {/* Live Processing Radar Modal */}
       <ProcessingModal
         visible={isProcessing}
-        onDone={handleFinishProcessing}
       />
 
       {/* Community Fraud Report Modal */}
@@ -190,6 +200,10 @@ export default function App() {
         visible={isHistoryVisible}
         onClose={() => setIsHistoryVisible(false)}
         onSelectScan={handleSelectHistoryScan}
+      />
+      <CommunityModal
+        visible={isCommunityVisible}
+        onClose={() => setIsCommunityVisible(false)}
       />
     </SafeAreaView>
   );

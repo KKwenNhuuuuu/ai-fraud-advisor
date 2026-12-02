@@ -12,6 +12,7 @@ export interface IdentityTheftRisk {
 
 export interface RiskResult {
   level: RiskLevel;
+  analysisSource?: "backend" | "device-fallback" | "unavailable";
   source: string;
   chip: string;
   headline: string;

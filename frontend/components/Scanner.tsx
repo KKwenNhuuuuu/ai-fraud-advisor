@@ -26,10 +26,10 @@ interface ScannerProps {
   onChange: (text: string) => void;
   onAnalyze: () => void;
   onAnalyzeClipboard: () => void;
-  onQr: () => void;
   onImage: (base64OrUri: string, rawUri?: string) => void;
   onSample: (sample: Sample) => void;
   onOpenHistory?: () => void;
+  onOpenCommunity?: () => void;
 }
 
 export const Scanner: React.FC<ScannerProps> = ({
@@ -37,10 +37,10 @@ export const Scanner: React.FC<ScannerProps> = ({
   onChange,
   onAnalyze,
   onAnalyzeClipboard,
-  onQr,
   onImage,
   onSample,
   onOpenHistory,
+  onOpenCommunity,
 }) => {
   const [selectedSample, setSelectedSample] = useState<Sample | null>(null);
 
@@ -92,10 +92,11 @@ export const Scanner: React.FC<ScannerProps> = ({
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const asset = result.assets[0];
-        // Convert to Base64 data URL string if base64 is present, otherwise URI
-        const base64String = asset.base64
-          ? `data:image/jpeg;base64,${asset.base64}`
-          : asset.uri;
+        if (!asset.base64) {
+          Alert.alert("Không đọc được ảnh", "Vui lòng chọn ảnh khác và thử lại.");
+          return;
+        }
+        const base64String = `data:${asset.mimeType || "image/jpeg"};base64,${asset.base64}`;
 
         onImage(base64String, asset.uri);
       }
@@ -129,14 +130,18 @@ export const Scanner: React.FC<ScannerProps> = ({
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const asset = result.assets[0];
-        const base64String = asset.base64
-          ? `data:image/jpeg;base64,${asset.base64}`
-          : asset.uri;
+        if (!asset.base64) {
+          Alert.alert("Không đọc được ảnh", "Vui lòng chụp lại mã QR và thử lại.");
+          return;
+        }
+        const base64String = `data:${asset.mimeType || "image/jpeg"};base64,${asset.base64}`;
         onImage(base64String, asset.uri);
       }
-    } catch {
-      // Fallback to QR simulation/selection
-      onQr();
+    } catch (error) {
+      Alert.alert(
+        "Không thể quét ảnh",
+        error instanceof Error ? error.message : "Vui lòng thử lại."
+      );
     }
   };
 
@@ -170,10 +175,19 @@ export const Scanner: React.FC<ScannerProps> = ({
               <Text style={styles.historyBtnText}>Lịch sử</Text>
             </TouchableOpacity>
           )}
+          {onOpenCommunity && (
+            <TouchableOpacity
+              style={styles.historyBtn}
+              activeOpacity={0.75}
+              onPress={onOpenCommunity}
+            >
+              <Text style={styles.historyBtnText}>Cộng đồng</Text>
+            </TouchableOpacity>
+          )}
 
           <View style={styles.statusPill}>
             <View style={styles.statusDot} />
-            <Text style={styles.statusText}>AI Active</Text>
+            <Text style={styles.statusText}>Sẵn sàng</Text>
           </View>
         </View>
       </View>
