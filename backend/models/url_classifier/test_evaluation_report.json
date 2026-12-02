@@ -1,0 +1,16 @@
+{
+  "accuracy": 0.903,
+  "precision_scam": 0.8209,
+  "recall_scam": 0.9821,
+  "f1_scam": 0.8943,
+  "confusion_matrix": [
+    [
+      66,
+      12
+    ],
+    [
+      1,
+      55
+    ]
+  ]
+}

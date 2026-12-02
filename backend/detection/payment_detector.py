@@ -50,6 +50,15 @@ class PaymentDetector(BaseDetector):
         r"\bthanh toan\b",
         r"\bchuyen\s+\d[\d.,]*\s*(?:dong|vnd)\b",
         r"\bchuyen\s+truoc\s+\d[\d.,]*\s*(?:dong|vnd)\b",
+
+        # Informal transfer requests
+        r"\bchuyen giup\b",
+        r"\bchuyen ho\b",
+        r"\bchuyen cho toi\b",
+        r"\bchuyen cho anh\b",
+        r"\bchuyen cho chi\b",
+        r"\bchuyen\s+\d[\d.,]*\s*(?:tr|trieu|k|nghin)\b",
+        r"\bchuyen\s+[0-9o]{2,}\s*(?:tr|trieu)\b",
     )
 
     REQUEST_PATTERNS = (
@@ -69,6 +78,14 @@ class PaymentDetector(BaseDetector):
     r"\bchuyen ngay\b",
     r"\bchuyen ngay lap tuc\b",
     r"\bvui long chuyen truoc\b",
+    r"\bnho ban chuyen\b",
+    r"\bnho anh chuyen\b",
+    r"\bnho chi chuyen\b",
+    r"\bchuyen giup toi\b",
+    r"\bchuyen giup anh\b",
+    r"\bchuyen giup chi\b",
+    r"\bban giup toi chuyen\b",
+    r"\btoi se chuyen lai\b",
     )
     # --------------------------------------------------------
     # SUSPICIOUS DESTINATION PATTERNS
@@ -102,6 +119,8 @@ class PaymentDetector(BaseDetector):
         r"\bphi nhan thuong\b",
         r"\bphi nhan qua\b",
         r"\bphi xu ly nhan thuong\b",
+        r"\bchuyen tien ho\b",
+        r"\bchuyen tien giup\b",
     )
 
     # --------------------------------------------------------
@@ -119,6 +138,11 @@ class PaymentDetector(BaseDetector):
         r"\btruoc \d+ gio\b",
         r"\bchuyen ngay\b",
         r"\bkhong se\b",
+        r"\bviec rat gap\b",
+        r"\bxu ly ngay\b",
+        r"\blap tuc xu ly\b",
+        r"\bgui anh chup man hinh\b",
+        r"\bgui anh chup giao dich\b",
     )
 
     # --------------------------------------------------------
@@ -357,7 +381,102 @@ class PaymentDetector(BaseDetector):
 
                 for group, matches in sentence_signals.items():
                     signals[group].extend(matches)
+            # Rule 5: Informal transfer request with urgency
+            # and bank/account transaction context.
+            informal_request = any(
+                re.search(pattern, sentence)
+                for pattern in (
+                    r"\bnho ban\b",
+                    r"\bnho anh\b",
+                    r"\bnho chi\b",
+                    r"\bchuyen giup toi\b",
+                    r"\bban giup toi chuyen\b",
+                )
+            )
 
+            bank_context = bool(
+                re.search(
+                    r"\btai khoan\b|\bngan hang\b|"
+                    r"\bso tk\b|\btechcombank\b|"
+                    r"\bchup man hinh\b",
+                    sentence,
+                )
+            )
+
+            if (
+                has_transfer
+                and informal_request
+                and (has_pressure or bank_context)
+            ):
+                sentence_confidence = max(
+                    sentence_confidence, 0.93
+                )
+                sentence_rules.append(
+                    "URGENT_INFORMAL_TRANSFER_REQUEST"
+                )
+                # ----------------------------------------------------
+        # MESSAGE-LEVEL INFORMAL TRANSFER ANALYSIS
+        # ----------------------------------------------------
+
+        # Combine non-protective sentences because OCR may split
+        # transfer requests, bank details and urgency into lines.
+        active_text = " ".join(
+            sentence
+            for sentence in sentences
+            if not self._is_protective_sentence(sentence)
+        )
+
+        message_signals = self._extract_signals(active_text)
+
+        informal_request = bool(
+            re.search(
+                r"\bnho (?:ban|anh|chi)\b|"
+                r"\bban giup toi chuyen\b|"
+                r"\bchuyen giup toi\b|"
+                r"\bchuyen giup anh\b|"
+                r"\bchuyen giup chi\b",
+                active_text,
+            )
+        )
+
+        bank_context = bool(
+            re.search(
+                r"\btai khoan\b|\bngan hang\b|"
+                r"\bso tk\b|\btechcombank\b|"
+                r"\bchi nhanh\b",
+                active_text,
+            )
+        )
+
+        screenshot_request = bool(
+            re.search(
+                r"\bchup anh\b|\bgui anh chup\b|"
+                r"\bchup man hinh\b",
+                active_text,
+            )
+        )
+
+        message_urgency = bool(message_signals["pressure"])
+
+        if (
+            message_signals["transfer"]
+            and informal_request
+            and (bank_context or screenshot_request)
+            and message_urgency
+        ):
+            suspicious_sentences.append({
+                "text": active_text,
+                "rules": ["URGENT_INFORMAL_TRANSFER_REQUEST"],
+            })
+
+            confidence = max(confidence, 0.93)
+            matched_rules.append(
+                "URGENT_INFORMAL_TRANSFER_REQUEST"
+            )
+
+            for group, matches in message_signals.items():
+                if group in signals:
+                    signals[group].extend(matches)
         # ----------------------------------------------------
         # FINAL DECISION
         # ----------------------------------------------------

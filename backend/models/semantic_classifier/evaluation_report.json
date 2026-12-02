@@ -1,0 +1,37 @@
+{
+  "model_name": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "embedding_dimension": 384,
+  "train_samples": 1649,
+  "validation_samples": 413,
+  "test_samples": 536,
+  "validation_accuracy": 0.9249394673123487,
+  "test_accuracy": 0.8152985074626866,
+  "classification_report": {
+    "LEGIT": {
+      "precision": 0.9550561797752809,
+      "recall": 0.8037825059101655,
+      "f1-score": 0.8729139922978177,
+      "support": 423.0
+    },
+    "SCAM": {
+      "precision": 0.5388888888888889,
+      "recall": 0.8584070796460177,
+      "f1-score": 0.6621160409556314,
+      "support": 113.0
+    },
+    "accuracy": 0.8152985074626866,
+    "macro avg": {
+      "precision": 0.7469725343320849,
+      "recall": 0.8310947927780916,
+      "f1-score": 0.7675150166267246,
+      "support": 536.0
+    },
+    "weighted avg": {
+      "precision": 0.8673194188234856,
+      "recall": 0.8152985074626866,
+      "f1-score": 0.8284733794215732,
+      "support": 536.0
+    }
+  },
+  "role": "supporting_signal_only"
+}
