@@ -166,3 +166,41 @@ def test_decode_rejects_invalid_image(decoder):
 def test_decode_rejects_empty_input(decoder):
     with pytest.raises(ValueError, match="empty"):
         decoder.decode_image("")
+
+def test_decode_real_qr_generated_by_opencv(decoder):
+    payload = (
+        "00020101021238570010A000000727"
+        "0127000697042201131234567890123"
+        "520453037045802VN6304ABCD"
+    )
+
+    # Generate a real QR code using OpenCV
+    encoder = cv2.QRCodeEncoder_create()
+    qr_image = encoder.encode(payload)
+
+    # Add white border and enlarge the QR code
+    qr_image = cv2.copyMakeBorder(
+        qr_image,
+        40, 40, 40, 40,
+        cv2.BORDER_CONSTANT,
+        value=(255, 255, 255),
+    )
+
+    qr_image = cv2.resize(
+        qr_image,
+        None,
+        fx=4,
+        fy=4,
+        interpolation=cv2.INTER_NEAREST,
+    )
+
+    success, buffer = cv2.imencode(".png", qr_image)
+    assert success
+
+    image_base64 = base64.b64encode(
+        buffer.tobytes()
+    ).decode("utf-8")
+
+    decoded_payload = decoder.decode(image_base64)
+
+    assert decoded_payload == payload
