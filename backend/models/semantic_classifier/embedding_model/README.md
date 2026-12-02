@@ -154,3 +154,7 @@ If you find this model helpful, feel free to cite our publication [Sentence-BERT
     url = "http://arxiv.org/abs/1908.10084",
 }
 ```
+
+## Use in this repository
+
+This model is loaded locally by `backend/detection/semantic_detector.py` when the semantic classifier assets are present. Its prediction is supporting metadata only; the rule-based Risk Engine determines the public risk level. The same encoder may be reused by `backend/services/rag_service.py` to retrieve relevant community records for an optional Gemini explanation. User reports do not train or fine-tune this model.

@@ -1,148 +1,61 @@
-# MOMO50M Anti-Fraud Advisor
-## Tài liệu bàn giao Backend cho Như
+# Backend - VI3W AI Fraud Advisor
 
-**Mục đích:** Hướng dẫn cài đặt, khởi chạy và tích hợp backend MOMO50M với frontend.
+Backend FastAPI nhận yêu cầu phân tích từ frontend, tổng hợp các detector bằng Risk Engine, và tùy cấu hình có thể tạo phần giải thích qua Gemini. Đây là công cụ hỗ trợ nhận diện dấu hiệu đáng ngờ, không phải kết luận pháp lý hay bảo đảm an toàn tuyệt đối.
 
----
+## Kiến trúc hiện tại
 
-## 1. Tổng quan hệ thống
+- **Detectors:** văn bản/phishing, URL, QR, thanh toán, giả mạo và đánh cắp danh tính.
+- **Risk Engine:** áp dụng quy tắc xác định mức rủi ro cuối cùng. ML/ngữ nghĩa chỉ là tín hiệu hỗ trợ, không được xem là xác suất đã hiệu chuẩn.
+- **Ảnh:** giải mã QR trước; nếu không có QR đọc được thì EasyOCR trích xuất văn bản.
+- **Gemini:** tùy chọn; chỉ giải thích đánh giá hiện có, không thay mức rủi ro. Không có API key hoặc khi Gemini lỗi, trường `explanation` có thể là `null`.
+- **RAG:** nếu semantic encoder khả dụng, truy xuất một số tri thức HIGH/CRITICAL và báo cáo HIGH/CRITICAL chưa xác minh làm ngữ cảnh giải thích. Đây không phải huấn luyện mô hình.
+- **SQLite:** `backend/antifraud_community.db` lưu `knowledge_base` và `user_reports`.
 
-MOMO50M Anti-Fraud Advisor là hệ thống hỗ trợ nhận diện nội dung lừa đảo và cảnh báo rủi ro cho người dùng.
+Semantic model được nạp khi module phân tích được import nếu model assets có sẵn. Vì vậy startup có thể mất thời gian; EasyOCR chỉ được khởi tạo khi request cần OCR.
 
-Backend sử dụng Python và FastAPI, cung cấp API phân tích ba loại đầu vào:
+## Cài đặt và khởi động trên Windows
 
-- `text`: Tin nhắn hoặc nội dung văn bản.
-- `url`: Đường dẫn cần kiểm tra.
-- `image`: Hình ảnh chứa mã QR hoặc nội dung văn bản cần OCR.
+Chạy các lệnh từ **thư mục gốc repository**. Python 3.13 được khuyến nghị cho môi trường Windows hiện tại; các thư viện OCR/ML có dependency native và bản Python mới hơn có thể khiến pip build package từ source.
 
-### Các thành phần chính
-
-| Thành phần | Chức năng |
-|---|---|
-| Text Detector | Phát hiện dấu hiệu SMS phishing |
-| Payment Detector | Phát hiện yêu cầu chuyển tiền đáng ngờ |
-| Impersonation Detector | Phát hiện dấu hiệu giả mạo cá nhân, tổ chức |
-| Identity Detector | Phát hiện nguy cơ đánh cắp danh tính |
-| URL Detector | Phân tích đường dẫn đáng ngờ |
-| QR Decoder / QR Detector | Giải mã và phân tích mã QR |
-| OCR Service | Trích xuất văn bản từ hình ảnh |
-| ML Detector | Bổ sung tín hiệu phân loại bằng mô hình học máy |
-| Semantic Detector | Đánh giá mức độ tương đồng ngữ nghĩa |
-| RAG Knowledge Base | Truy xuất thông tin tri thức hỗ trợ phân tích |
-| Risk Engine | Tổng hợp kết quả và quyết định mức độ rủi ro |
-
-Risk Engine là thành phần chịu trách nhiệm tổng hợp và đưa ra kết quả đánh giá cuối cùng.
-
----
-
-## 2. Yêu cầu môi trường
-
-- Windows 10/11.
-- Python 3.10 trở lên (môi trường phát triển hiện tại sử dụng Python 3.10.9).
-- pip.
-- Kết nối Internet khi cài đặt dependencies hoặc tải các model cần thiết.
-- API key Gemini nếu sử dụng chức năng giải thích bằng Gemini.
-- Ollama nếu sử dụng cấu hình model Ollama tương ứng.
-
----
-
-## 3. Cài đặt backend
-
-Mở terminal tại thư mục dự án.
-
-### Bước 1: Tạo môi trường ảo
-
-```cmd
-python -m venv .venv
-```
-
-### Bước 2: Kích hoạt môi trường
-
-```cmd
-.venv\Scripts\activate
-```
-
-### Bước 3: Cài đặt dependencies
-
-```cmd
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-pip install -r requirements.txt
+python -m pip install -r backend\requirements.txt
+python -m pip check
 ```
 
-Nếu quá trình cài đặt có lỗi, lưu lại thông báo lỗi để kiểm tra dependencies tương ứng.
+Tạo `.env` ở thư mục gốc nếu cần cấu hình Gemini:
 
----
-
-## 4. Cấu hình môi trường
-
-Tạo file `.env` từ `.env.example`:
-
-```cmd
-copy .env.example .env
+```powershell
+Copy-Item backend\.env.example .env
 ```
 
-Điền các thông tin cấu hình cần thiết vào `.env`.
+Đặt `GEMINI_API_KEY` trong `.env` để bật giải thích Gemini. Một số biến cấu hình:
 
-Các cấu hình AI hiện có:
+| Biến | Mặc định | Ghi chú |
+|---|---|---|
+| `HOST` | `0.0.0.0` | Host được cấu hình trong settings |
+| `PORT` | `8000` | Port được cấu hình trong settings |
+| `GEMINI_API_KEY` | rỗng | Không có key thì Gemini bị tắt |
+| `GEMINI_MODEL` | `gemini-2.5-flash` | Model giải thích |
+| `GEMINI_TIMEOUT` | `15` | Timeout giây |
 
-- Gemini API key và model.
-- Ollama URL và model.
-- Timeout cho các dịch vụ AI.
+Các biến Ollama còn trong `.env.example` để tương thích cấu hình cũ; luồng phân tích hiện tại không gọi Ollama.
 
-**Lưu ý bảo mật:**
-- Không chia sẻ file `.env` có chứa API key.
-- Không đưa API key lên Git hoặc gửi qua nhóm chat.
-- Chỉ chia sẻ `.env.example` để các thành viên tự cấu hình.
+Khởi động:
 
-Một số chức năng phân tích cơ bản có thể hoạt động độc lập với dịch vụ giải thích AI, tùy cấu hình và khả năng fallback của backend.
-
----
-
-## 5. Khởi chạy backend
-
-Tại thư mục gốc dự án:
-
-```cmd
-uvicorn backend.main:app --reload
+```powershell
+python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000
 ```
 
-Backend mặc định chạy tại:
+Từ máy chủ mở `http://127.0.0.1:8000/docs`; health check tại `http://127.0.0.1:8000/health`. Muốn dùng từ điện thoại cùng Wi-Fi, giữ host `0.0.0.0`, dùng IPv4 của máy chủ và cho phép cổng trong Windows Firewall. Không chạy tunnel trước khi backend truy cập được tại `localhost:8000`.
 
-```text
-http://127.0.0.1:8000
-```
+## API
 
-Kiểm tra trạng thái:
+### `POST /api/analyze`
 
-```text
-http://127.0.0.1:8000/health
-```
-
-API documentation:
-
-```text
-http://127.0.0.1:8000/docs
-```
-
-Khi chạy trên điện thoại thật trong cùng mạng LAN, cần cho phép backend lắng nghe trên mạng:
-
-```cmd
-uvicorn backend.main:app --host 0.0.0.0 --port 8000
-```
-
-Đồng thời kiểm tra Windows Firewall và sử dụng địa chỉ IPv4 của máy đang chạy backend.
-
----
-
-## 6. API tích hợp frontend
-
-### Endpoint
-
-```http
-POST /api/analyze
-```
-
-### Request body
+Request:
 
 ```json
 {
@@ -151,115 +64,53 @@ POST /api/analyze
 }
 ```
 
-Các giá trị `input_type` được hỗ trợ:
+`input_type`: `text`, `url` hoặc `image`. Với ảnh, `content` là chuỗi Base64. Frontend chuyển QR thành loại `url` khi gửi API.
 
-| Giá trị | Ý nghĩa |
-|---|---|
-| `text` | Phân tích văn bản |
-| `url` | Phân tích URL |
-| `image` | Phân tích hình ảnh |
-
-Đối với `image`, trường `content` sử dụng chuỗi Base64 của hình ảnh theo cách frontend và backend đã thống nhất.
-
-### Response
+Response:
 
 ```json
 {
   "riskLevel": "HIGH",
   "fraudType": "SMS_PHISHING",
   "identityTheftRisk": false,
-  "reasons": [
-    "Phát hiện dấu hiệu SMS phishing."
-  ],
-  "actionSteps": [
-    "Không mở đường dẫn đáng ngờ hoặc nhập thông tin đăng nhập."
-  ],
-  "explanation": "Nội dung có dấu hiệu giả mạo."
+  "reasons": ["Phát hiện dấu hiệu đáng ngờ."],
+  "actionSteps": ["Xác minh yêu cầu qua kênh chính thức."],
+  "explanation": null
 }
 ```
 
-Đây là ví dụ minh họa cấu trúc response, không phải kết quả cố định.
+Các mức rủi ro là `LOW`, `MEDIUM`, `HIGH`, `CRITICAL`; `fraudType` công khai là `IDENTITY_THEFT`, `SMS_PHISHING`, `QR_SCAM` hoặc `OTHER`. `explanation` là tùy chọn.
 
-### Ý nghĩa các trường
+Kết quả HIGH/CRITICAL được tự động thêm vào `knowledge_base` với `source="COMMUNITY_SCAN"`. Dữ liệu được vô danh hóa theo các mẫu trong `database.py`; ảnh được lưu dưới dạng placeholder, không lưu Base64 ảnh.
 
-| Trường | Ý nghĩa |
-|---|---|
-| `riskLevel` | Mức độ rủi ro |
-| `fraudType` | Nhóm hành vi gian lận |
-| `identityTheftRisk` | Có nguy cơ đánh cắp danh tính hay không |
-| `reasons` | Các lý do phát hiện |
-| `actionSteps` | Hướng dẫn bảo vệ người dùng |
-| `explanation` | Giải thích từ dịch vụ AI, có thể không có giá trị nếu dịch vụ không khả dụng |
+### `POST /api/report`
 
-Frontend cần xử lý trường `explanation` theo hướng có thể không có nội dung.
+Lưu báo cáo người dùng vào `user_reports` với `source="USER_REPORT"`. Nội dung, ghi chú và metadata được xử lý qua quy tắc vô danh hóa. Báo cáo không tự động huấn luyện AI; báo cáo HIGH/CRITICAL có thể được RAG truy xuất dưới dạng dữ liệu chưa xác minh nếu semantic encoder sẵn sàng.
 
----
+### `GET /api/knowledge`
 
-## 7. Luồng xử lý hình ảnh
+Trả danh sách `knowledge_base`, có `limit` (1–100, mặc định 20), `offset`, `source` và `risk_level` tùy chọn. Endpoint này không trả danh sách `user_reports` trực tiếp.
 
-Backend hỗ trợ hai hướng xử lý:
+### Các endpoint khác
 
-1. Giải mã QR từ hình ảnh.
-2. Nếu không có QR đọc được, sử dụng OCR để trích xuất văn bản.
+- `GET /`: thông tin dịch vụ.
+- `GET /health`: health check.
 
-Nội dung trích xuất tiếp tục được đưa qua các detector phù hợp để phân tích.
+## SQLite và quyền riêng tư
 
-Các trường hợp đã kiểm tra trong quá trình phát triển:
+- Database file: `backend/antifraud_community.db`; bảng được khởi tạo khi ứng dụng startup.
+- `knowledge_base` lưu các scan HIGH/CRITICAL; `user_reports` lưu báo cáo do người dùng gửi.
+- `database.py` che một số mẫu email, số điện thoại, CCCD/CMND, OTP và tài khoản ngân hàng. Đây là vô danh hóa theo regex, không bảo đảm nhận diện mọi dữ liệu cá nhân.
+- Không gửi dữ liệu cá nhân thật trong thử nghiệm. Sao lưu database file nếu cần giữ dữ liệu.
 
-- Ảnh chứa yêu cầu chuyển tiền khẩn cấp và thông tin tài khoản.
-- Ảnh chứa thông tin USDT, Account, Password và Login URL.
+## Kiểm thử
 
-Hai trường hợp trên đã được API phát hiện ở các mức rủi ro tương ứng.
+Từ thư mục gốc, khi virtualenv đã kích hoạt:
 
----
+```powershell
+python -m pytest backend\tests
+```
 
-## 8. Lưu ý khi tích hợp
+## Công khai backend
 
-- Không tự ý đổi tên endpoint hoặc các trường request/response.
-- Backend cần chạy trước khi frontend gửi yêu cầu phân tích.
-- Nếu dùng điện thoại thật, frontend phải gọi địa chỉ IP LAN của máy chạy backend, không sử dụng `127.0.0.1` của máy tính.
-- Nếu API không kết nối được, kiểm tra địa chỉ IP, port 8000 và Windows Firewall.
-- Nếu Gemini hoặc Ollama không khả dụng, cần kiểm tra cơ chế fallback và log backend.
-- Không xem `confidence` của detector là xác suất gian lận đã được hiệu chuẩn.
-
----
-
-## 9. Kiểm thử và trạng thái bàn giao
-
-Các nhóm chức năng đã được triển khai:
-
-- Phân tích văn bản.
-- Phân tích URL.
-- Phân tích QR.
-- OCR hình ảnh.
-- Nhận diện thanh toán đáng ngờ.
-- Nhận diện giả mạo.
-- ML và Semantic hỗ trợ phân tích.
-- RAG Knowledge Base.
-- Risk Engine tổng hợp kết quả.
-
-Bộ kiểm thử backend đã có các testcase cho những thành phần quan trọng. Kết quả chạy toàn bộ test trong đợt bàn giao sẽ được cập nhật sau khi hoàn tất.
-
-### Lưu ý còn tồn tại
-
-Một số trường hợp có thể phát hiện đúng hành vi đáng ngờ nhưng phân loại `fraudType` chưa tối ưu. Ví dụ, trường hợp lừa đảo chuyển tiền có thể được đánh giá CRITICAL nhưng vẫn trả về `OTHER`.
-
-Đây là hạng mục cần tiếp tục hoàn thiện trong Risk Engine, không đồng nghĩa với việc luồng phân tích không hoạt động.
-
-Các testcase mở rộng, tối ưu ML/Semantic và cải thiện RAG sẽ tiếp tục được cập nhật sau khi frontend bắt đầu tích hợp.
-
----
-
-## 10. Đầu mối phối hợp
-
-**Như phụ trách:** Frontend và tích hợp API.
-
-**Backend:** Cung cấp API phân tích, xử lý dữ liệu đầu vào và trả kết quả đánh giá rủi ro.
-
-Khi gặp lỗi tích hợp, nên gửi kèm:
-- Request body.
-- HTTP status code.
-- Response body.
-- Log backend tại thời điểm phát sinh lỗi.
-
-Mục tiêu của đợt bàn giao là giúp frontend có thể kết nối và kiểm thử backend độc lập trước khi tiếp tục hoàn thiện sản phẩm.
+`--host 0.0.0.0` chỉ làm dịch vụ lắng nghe trên các giao diện mạng của máy; nó không tự tạo HTTPS hay địa chỉ Internet. Cloudflare Quick Tunnel có thể tạo URL HTTPS tạm thời để thử nghiệm, nhưng URL đổi khi tunnel khởi động lại và backend phải luôn chạy. API hiện chưa có authentication/rate limiting đầy đủ; không xem CORS là biện pháp bảo vệ và không dùng cấu hình thử nghiệm này làm dịch vụ public ổn định.

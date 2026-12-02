@@ -19,7 +19,7 @@ import { RiskLevel, RiskResult } from "../types/fraud";
 interface ResultProps {
   result: RiskResult;
   onBack: () => void;
-  onReport: () => void;
+  onReport?: () => void;
 }
 
 interface ThemeConfig {
@@ -87,10 +87,7 @@ export const Result: React.FC<ResultProps> = ({ result, onBack, onReport }) => {
   const isSevere = result.level === "critical" || result.level === "high";
 
   // Check if identity theft / unauthorized loan risk is present
-  const hasIdentityTheftRisk =
-    result.identityTheftRisk === true ||
-    Boolean(result.identity) ||
-    result.level === "critical";
+  const hasIdentityTheftRisk = result.identityTheftRisk === true;
 
   const renderFlagIcon = () => {
     const color = FLAG_COLOR[result.level];
@@ -174,6 +171,21 @@ export const Result: React.FC<ResultProps> = ({ result, onBack, onReport }) => {
           <Text style={[styles.summaryText, { color: theme.summaryColor }]}>
             {result.summary}
           </Text>
+          {result.explanation ? (
+            <View style={styles.explanationBox}>
+              <Text style={styles.explanationTitle}>Giải thích từ AI</Text>
+              <Text style={styles.explanationText}>{result.explanation}</Text>
+            </View>
+          ) : null}
+          <Text style={styles.analysisSource}>
+            {result.analysisSource === "backend"
+              ? "Kết quả từ máy chủ"
+              : result.analysisSource === "device-fallback"
+                ? "Kết quả tham khảo trên thiết bị · Máy chủ chưa phản hồi"
+                : result.analysisSource === "unavailable"
+                  ? "Chưa có kết quả phân tích"
+                  : ""}
+          </Text>
         </View>
 
         {/* PROMINENT FLASHING RED BANNER FOR IDENTITY THEFT & UNAUTHORIZED LOAN RISKS */}
@@ -232,27 +244,31 @@ export const Result: React.FC<ResultProps> = ({ result, onBack, onReport }) => {
 
       {/* Action Buttons */}
       <View style={styles.bottomActions}>
-        <TouchableOpacity
-          style={[
-            styles.reportButton,
-            isSevere ? styles.reportButtonSevere : styles.reportButtonNormal,
-          ]}
-          activeOpacity={0.85}
-          onPress={onReport}
-        >
-          <AlertIcon size={18} color={isSevere ? "#FFFFFF" : "#94A3B8"} />
-          <Text
-            style={[
-              styles.reportButtonText,
-              isSevere && styles.reportButtonTextWhite,
-            ]}
-          >
-            Báo cáo vụ này
-          </Text>
-        </TouchableOpacity>
-        <Text style={styles.reportHintText}>
-          Help protect others in the community.
-        </Text>
+        {onReport ? (
+          <>
+            <TouchableOpacity
+              style={[
+                styles.reportButton,
+                isSevere ? styles.reportButtonSevere : styles.reportButtonNormal,
+              ]}
+              activeOpacity={0.85}
+              onPress={onReport}
+            >
+              <AlertIcon size={18} color={isSevere ? "#FFFFFF" : "#94A3B8"} />
+              <Text
+                style={[
+                  styles.reportButtonText,
+                  isSevere && styles.reportButtonTextWhite,
+                ]}
+              >
+                Báo cáo vụ này
+              </Text>
+            </TouchableOpacity>
+            <Text style={styles.reportHintText}>
+              Báo cáo được lưu để xem xét, không tự động huấn luyện AI.
+            </Text>
+          </>
+        ) : null}
 
         <TouchableOpacity
           style={[
@@ -360,6 +376,28 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
     marginTop: 4,
+  },
+  explanationBox: {
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: "rgba(15, 23, 42, 0.55)",
+  },
+  explanationTitle: {
+    color: "#5EEAD4",
+    fontSize: 11,
+    fontWeight: "700",
+    marginBottom: 5,
+  },
+  explanationText: {
+    color: "#CBD5E1",
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  analysisSource: {
+    color: "#94A3B8",
+    fontSize: 10,
+    marginTop: 10,
   },
   evidenceCard: {
     backgroundColor: "#1E293B",

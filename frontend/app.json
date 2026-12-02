@@ -16,13 +16,15 @@
       }
     },
     "android": {
+      "package": "com.qinhuw.momo50root",
       "adaptiveIcon": {
         "backgroundColor": "#0B1220"
       },
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE"
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "plugins": [
@@ -32,6 +34,12 @@
           "photosPermission": "VI3W accesses your photos to analyze suspicious screenshots and QR codes."
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "90befa30-c29b-4c22-a9d2-f37965622c64"
+      }
+    },
+    "owner": "qinhuw"
   }
 }

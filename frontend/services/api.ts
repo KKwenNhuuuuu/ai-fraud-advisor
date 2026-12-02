@@ -18,17 +18,16 @@ import {
  * For iOS Simulator: "localhost" or "127.0.0.1" can be used.
  */
 export const BACKEND_CONFIG = {
-  // Gán đường dẫn HTTPS sau khi deploy lên Render / Vercel vào đây (ví dụ: "https://antifraud-api.onrender.com")
-  // Nếu để trống (""), app sẽ tự động kết nối qua địa chỉ IP LAN máy tính bên dưới.
-  REMOTE_URL: "https://ai-fraud-advisor.onrender.com/",
+  // Keep empty for local hosting; set EXPO_PUBLIC_API_URL for a public HTTPS backend.
+  REMOTE_URL: "",
 
   // Địa chỉ IP LAN máy tính khi chạy backend cục bộ
-  LAN_IP: "[IP_ADDRESS]",
+  LAN_IP: "192.168.1.11",
   PORT: 8000,
 
   /**
    * Returns the base URL for the FastAPI backend.
-   * Priority: EXPO_PUBLIC_API_URL > REMOTE_URL > LAN_IP:PORT
+   * Priority: EXPO_PUBLIC_API_URL > REMOTE_URL > LAN_IP:PORT (development only)
    */
   get API_BASE_URL(): string {
     if (typeof process !== "undefined" && process.env?.EXPO_PUBLIC_API_URL) {
@@ -37,7 +36,7 @@ export const BACKEND_CONFIG = {
     if (this.REMOTE_URL && this.REMOTE_URL.trim().length > 0) {
       return this.REMOTE_URL.trim().replace(/\/$/, "");
     }
-    return `http://${this.LAN_IP}:${this.PORT}`;
+    return __DEV__ ? `http://${this.LAN_IP}:${this.PORT}` : "";
   },
 };
 
@@ -50,7 +49,7 @@ function mapBackendResponseToRiskResult(
   data: AnalyzeResponse,
   inputType: InputKind
 ): RiskResult {
-  const level = (data.riskLevel.toLowerCase() as RiskLevel) || "medium";
+  const level = data.riskLevel.toLowerCase() as RiskLevel;
   const source =
     inputType === "image"
       ? "Ảnh chụp màn hình"
@@ -58,32 +57,38 @@ function mapBackendResponseToRiskResult(
         ? "Mã QR"
         : "Tin nhắn & Liên kết";
 
-  let chip = `${data.riskLevel}  /  ${data.fraudType.replace("_", " ")}`;
+  const fraudTypeLabels: Record<AnalyzeResponse["fraudType"], string> = {
+    IDENTITY_THEFT: "NGUY CƠ ĐÁNH CẮP DANH TÍNH",
+    SMS_PHISHING: "TIN NHẮN/LINK ĐÁNG NGỜ",
+    QR_SCAM: "QR THANH TOÁN ĐÁNG NGỜ",
+    OTHER: "DẤU HIỆU CẦN KIỂM TRA",
+  };
+  let chip = `${data.riskLevel} / ${fraudTypeLabels[data.fraudType]}`;
   let headline = "CẦN THẬN TRỌNG";
   let summary = "Phát hiện một số dấu hiệu bất thường cần xác minh.";
 
-  if (level === "critical") {
-    chip = "CRITICAL  /  NGUY CƠ ĐÁNH CẮP DANH TÍNH";
-    headline = "NGUY CƠ ĐẶC BIỆT CAO";
-    summary =
-      "Dấu hiệu rõ ràng của hành vi chiếm đoạt căn cước/sinh trắc học để vay tiền hoặc mở tài khoản trái phép.";
-  } else if (level === "high") {
-    chip = "HIGH  /  LỪA ĐẢO TỰ ĐỘNG";
-    headline = "NGUY CƠ LỪA ĐẢO CAO";
-    summary = "Dừng lại và kiểm tra kỹ trước khi nhấn vào liên kết hoặc làm theo hướng dẫn.";
+  if (data.identityTheftRisk) {
+    chip = `${data.riskLevel} / NGUY CƠ ĐÁNH CẮP DANH TÍNH`;
+    headline = level === "critical"
+      ? "NGUY CƠ ĐẶC BIỆT CAO"
+      : "CẢNH BÁO THÔNG TIN DANH TÍNH";
+    summary = "Có dấu hiệu yêu cầu hoặc xử lý thông tin định danh, thông tin xác thực.";
+  } else if (level === "critical" || level === "high") {
+    headline = level === "critical" ? "NGUY CƠ ĐẶC BIỆT CAO" : "NGUY CƠ LỪA ĐẢO CAO";
+    summary = "Dừng lại và xác minh độc lập trước khi chuyển tiền, mở liên kết hoặc làm theo hướng dẫn.";
   } else if (level === "low") {
-    chip = "LOW  /  AN TOÀN";
-    headline = "KHÔNG PHÁT HIỆN THẤY NGUY HIỂM";
-    summary = "Nội dung an toàn, không có yêu cầu nhạy cảm.";
+    headline = "CHƯA PHÁT HIỆN DẤU HIỆU ĐÁNG NGỜ";
+    summary = "Phân tích chưa phát hiện dấu hiệu rõ ràng; kết quả không đảm bảo nội dung tuyệt đối an toàn.";
   }
 
   return {
     level,
+    analysisSource: "backend",
     source,
     chip,
     headline,
     eyebrow: data.fraudType,
-    summary: data.explanation ? data.explanation : summary,
+    summary,
     explanation: data.explanation,
     identityTheftRisk: data.identityTheftRisk,
     identity: data.identityTheftRisk
@@ -125,13 +130,11 @@ export async function analyzeContent(
   const backendInputType: "text" | "image" | "url" =
     inputType === "qr" ? "url" : inputType;
 
-  console.log(`[VI3W API] 🚀 Calling: ${endpoint}`);
-  console.log(`[VI3W API] 📤 Payload:`, { input_type: backendInputType, content: content.slice(0, 80) });
-
+  console.log(`[VI3W API] Calling ${endpoint} (${backendInputType})`);
+  const timeoutMs = inputType === "image" ? 90000 : 30000;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 14000); // Allow time for LLM analysis
-
     const response = await fetch(endpoint, {
       method: "POST",
       headers: {
@@ -145,27 +148,57 @@ export async function analyzeContent(
       signal: controller.signal,
     });
 
-    clearTimeout(timeoutId);
-
     if (response.ok) {
       const data: AnalyzeResponse = await response.json();
-      console.log(`[VI3W API] ✅ Received response:`, data);
       if (data && data.riskLevel) {
         return mapBackendResponseToRiskResult(data, inputType);
       }
     }
 
     console.warn(
-      `[VI3W API] ⚠️ Server returned status ${response.status}. Using on-device fallback.`
+      `[VI3W API] Server returned status ${response.status}.`
     );
-    return classify(content, inputType);
+    if (inputType === "image") {
+      return createUnavailableImageResult();
+    }
+    return {
+      ...classify(content, inputType),
+      analysisSource: "device-fallback",
+    };
   } catch (error) {
     console.warn(
-      `[VI3W API] ❌ Backend UNREACHABLE at ${endpoint}. Root cause: ${error instanceof Error ? error.message : String(error)
-      }. Using on-device fallback.`
+      `[VI3W API] Backend request failed: ${error instanceof Error ? error.message : String(error)}`
     );
-    return classify(content, inputType);
+    if (inputType === "image") {
+      return createUnavailableImageResult();
+    }
+    return {
+      ...classify(content, inputType),
+      analysisSource: "device-fallback",
+    };
+  } finally {
+    clearTimeout(timeoutId);
   }
+}
+
+function createUnavailableImageResult(): RiskResult {
+  return {
+    level: "medium",
+    analysisSource: "unavailable",
+    source: "Ảnh chụp / mã QR",
+    chip: "CHƯA PHÂN TÍCH ĐƯỢC ẢNH",
+    headline: "KHÔNG THỂ KẾT LUẬN",
+    eyebrow: "CẦN KẾT NỐI MÁY CHỦ",
+    summary: "Ảnh chưa được phân tích. Hãy kết nối lại và thử lần nữa; đừng coi đây là kết quả an toàn.",
+    evidenceTitle: "Trạng thái phân tích",
+    flags: ["Máy chủ chưa trả về kết quả phân tích ảnh."],
+    stepsTitle: "Bạn nên làm gì",
+    stepsSub: "Không thực hiện giao dịch dựa trên ảnh chưa được kiểm tra.",
+    steps: [
+      "Thử gửi lại ảnh khi có kết nối máy chủ.",
+      "Không mở liên kết hoặc thanh toán qua QR khi chưa xác minh.",
+    ],
+  };
 }
 
 export interface UserReportPayload {
@@ -182,6 +215,25 @@ export interface UserReportResponse {
   success: boolean;
   message: string;
   report_id: number;
+}
+
+export interface CommunityKnowledgeItem {
+  id: number;
+  title: string;
+  content: string;
+  input_type: "text" | "url" | "qr" | "image";
+  risk_level: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  identity_theft_risk: boolean;
+  source: string;
+  created_at: string;
+}
+
+export interface CommunityKnowledgeResponse {
+  success: boolean;
+  count: number;
+  limit: number;
+  offset: number;
+  data: CommunityKnowledgeItem[];
 }
 
 /**
@@ -224,7 +276,7 @@ export async function getCommunityKnowledge(
   offset: number = 0,
   source?: string,
   riskLevel?: string
-) {
+): Promise<CommunityKnowledgeResponse> {
   let url = `${BACKEND_CONFIG.API_BASE_URL}/api/knowledge?limit=${limit}&offset=${offset}`;
   if (source) url += `&source=${encodeURIComponent(source)}`;
   if (riskLevel) url += `&risk_level=${encodeURIComponent(riskLevel)}`;
@@ -234,7 +286,11 @@ export async function getCommunityKnowledge(
     if (!res.ok) {
       throw new Error(`Knowledge request failed with status ${res.status}.`);
     }
-    return await res.json();
+    const result = (await res.json()) as CommunityKnowledgeResponse;
+    if (!result.success || !Array.isArray(result.data)) {
+      throw new Error("The community response has an invalid shape.");
+    }
+    return result;
   } catch (error) {
     console.error("[VI3W API] Fetch knowledge failed:", error);
     throw error;
