@@ -38,7 +38,10 @@ def test_extract_text_success(mock_reader_class, ocr_service, sample_image):
     mock_reader_class.assert_called_once_with(
         ["vi", "en"],
         gpu=False,
-    )
+        model_storage_directory=str(ocr_service.model_storage_directory),
+        download_enabled=False,
+        verbose=False,
+    )                                                 
     mock_reader.readtext.assert_called_once()
 
 

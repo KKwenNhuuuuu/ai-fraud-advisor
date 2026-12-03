@@ -1,4 +1,5 @@
 
+import os
 from typing import List
 
 from backend.detection.text_detector import TextDetector
@@ -14,9 +15,8 @@ from backend.schemas.response import AnalyzeResponse
 from backend.services.risk_engine import RiskEngine
 from backend.services.gemini_service import GeminiService
 from backend.services.qr_decoder import QRDecoder
-from backend.services.ocr_service import OCRService
-from backend.detection.semantic_detector import SemanticDetector
 from backend.services.rag_service import RAGService
+from backend.services.ocr_service import OCRService
 class AnalysisService:
     """
     Orchestrate detection modules, risk assessment,
@@ -39,13 +39,26 @@ class AnalysisService:
         self.url_detector = URLDetector()
         self.url_ml_detector = URLMLDetector()
         self.text_ml_detector = TextMLDetector()
-        self.semantic_detector = SemanticDetector()
+        self.enable_semantic = (
+            os.getenv("ENABLE_SEMANTIC_CLASSIFIER", "true").lower()
+            == "true"
+        )
+
+        if self.enable_semantic:
+            from backend.detection.semantic_detector import SemanticDetector
+            self.semantic_detector = SemanticDetector()
+        else:
+            self.semantic_detector = None
+
         self.rag_service = RAGService(self.semantic_detector)
         self.qr_detector = QRDetector()
         self.qr_decoder = QRDecoder()
 
         # AI explanation and OCR
         self.gemini_service = GeminiService()
+        self.enable_ocr = (
+            os.getenv("ENABLE_OCR", "true").lower() == "true"
+        )
         self.ocr_service = OCRService()
 
     def analyze(
@@ -117,6 +130,11 @@ class AnalysisService:
 
             else:
                 # Step 3: No readable QR -> fallback to OCR.
+                if not self.enable_ocr:
+                    raise ValueError(
+                        "OCR is disabled on this deployment."
+                    )
+
                 extracted_text = self.ocr_service.extract_text(image)
 
                 if not extracted_text.strip():
@@ -206,6 +224,9 @@ class AnalysisService:
         detection_results: List[DetectionResult],
     ) -> None:
         """Attach semantic prediction as supporting metadata only."""
+
+        if self.semantic_detector is None:
+            return
 
         prediction = self.semantic_detector.predict(content)
 

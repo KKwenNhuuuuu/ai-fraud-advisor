@@ -22,12 +22,15 @@ def normalize_vietnamese_text(text: str) -> str:
     text = unicodedata.normalize("NFD", text)
 
     # Remove combining diacritical marks.
+    # Remove combining diacritical marks.
     text = "".join(
         char
         for char in text
         if unicodedata.category(char) != "Mn"
     )
 
+    # Normalize Vietnamese đ/Đ to d.
+    # text = text.replace("đ", "d")
     # Handle Vietnamese đ/Đ.
     text = text.replace("đ", "d")
 

@@ -103,7 +103,59 @@ class TextDetector(BaseDetector):
         r"giai thuong",
         r"khuyen mai dac biet",
     )
+    # Threats to expose private information for payment/extortion.
+    DISSEMINATION_PATTERNS = (
+        r"phat tan",
+        r"gui den",
+        r"gui cho",
+        r"se duoc gui",
+        r"se gui",
+        r"cong khai",
+        r"dang tai",
+        r"chia se",
+        r"phat tan thong tin",
+    )
 
+    PRIVATE_INFO_PATTERNS = (
+        r"hinh anh",
+        r"anh ca nhan",
+        r"anh rieng tu",
+        r"thong tin ca nhan",
+        r"thong tin di vay",
+        r"ho so vay",
+        r"du lieu ca nhan",
+    )
+
+    EXPOSURE_TARGET_PATTERNS = (
+        r"nguoi than",
+        r"ban be",
+        r"dong nghiep",
+        r"cong ty",
+        r"gia dinh",
+        r"\bzalo\b",
+        r"\bfacebook\b",
+        r"danh du",
+        r"uy tin",
+        r"mat viec",
+    )
+
+    PAYMENT_DEMAND_PATTERNS = (
+        r"tra no",
+        r"thanh toan",
+        r"chuyen tien",
+        r"nop tien",
+        r"nhan du",
+        r"so tien",
+        r"\d[\d,.]*\s*(d|dong|vnd)\b",
+    )
+
+    EXTORTION_DEADLINE_PATTERNS = (
+        r"dung\s+\d{1,2}\s*(gio|h)\b",
+        r"truoc\s+\d{1,2}\s*(gio|h)\b",
+        r"trong vong\s+\d+",
+        r"han cuoi",
+        r"ngay hom nay",
+    )
     # --------------------------------------------------------
     # HELPER METHODS
     # --------------------------------------------------------
@@ -190,6 +242,21 @@ class TextDetector(BaseDetector):
         has_prize = bool(signals["prize"])
         has_account = bool(signals["account"])
         has_login_url = bool(signals["login_url"])
+        dissemination_matches = self._find_matches(
+            normalized, self.DISSEMINATION_PATTERNS
+        )
+        private_info_matches = self._find_matches(
+            normalized, self.PRIVATE_INFO_PATTERNS
+        )
+        exposure_target_matches = self._find_matches(
+            normalized, self.EXPOSURE_TARGET_PATTERNS
+        )
+        payment_matches = self._find_matches(
+            normalized, self.PAYMENT_DEMAND_PATTERNS
+        )
+        deadline_matches = self._find_matches(
+            normalized, self.EXTORTION_DEADLINE_PATTERNS
+        )
         # ----------------------------------------------------
         # COMBINATION-BASED RULES
         # ----------------------------------------------------
@@ -233,12 +300,42 @@ class TextDetector(BaseDetector):
                 "và đường dẫn đăng nhập, có dấu hiệu phishing "
                 "hoặc đánh cắp thông tin xác thực."
             )
+        # Rule 5: Threatening to expose private information
+        # to pressure the recipient into paying.
+        if (
+            dissemination_matches
+            and private_info_matches
+            and exposure_target_matches
+            and (payment_matches or deadline_matches)
+        ):
+            suspicious = True
+            confidence = max(confidence, 0.96)
+            reasons.append(
+                "Tin nhắn có dấu hiệu đe dọa phát tán hình ảnh "
+                "hoặc thông tin cá nhân đến người thân, bạn bè, "
+                "đồng nghiệp nhằm gây áp lực thanh toán."
+            )        
         # ----------------------------------------------------
         # BUILD EVIDENCE
         # ----------------------------------------------------
 
         evidence = []
-
+        if (
+            dissemination_matches
+            and private_info_matches
+            and exposure_target_matches
+            and (payment_matches or deadline_matches)
+        ):
+            evidence.append(
+                DetectionEvidence(
+                    description=(
+                        "Phát hiện dấu hiệu đe dọa phát tán "
+                        "thông tin cá nhân để cưỡng ép thanh toán."
+                    ),
+                    matched_text=content,
+                    source="SMS",
+                )
+            )
         if suspicious:
             evidence.append(
                 DetectionEvidence(
@@ -303,6 +400,12 @@ class TextDetector(BaseDetector):
                     "prize": has_prize,
                     "account": has_account,
                     "login_url": has_login_url,
+                    "extortion": bool(
+                        dissemination_matches
+                        and private_info_matches
+                        and exposure_target_matches
+                        and (payment_matches or deadline_matches)
+                    ),
                 },
                 "matched_patterns": {
                     "actions": signals["actions"],
@@ -311,6 +414,11 @@ class TextDetector(BaseDetector):
                     "prize": signals["prize"],
                     "account": signals["account"],
                     "login_url": signals["login_url"],
+                    "dissemination": dissemination_matches,
+                    "private_info": private_info_matches,
+                    "exposure_target": exposure_target_matches,
+                    "payment_demand": payment_matches,
+                    "deadline": deadline_matches,
                 },
                 "method": "rule_based",
             },
