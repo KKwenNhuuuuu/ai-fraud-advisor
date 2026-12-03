@@ -16,6 +16,7 @@
       }
     },
     "android": {
+      "package": "momo.vi3w",
       "adaptiveIcon": {
         "backgroundColor": "#0B1220"
       },
